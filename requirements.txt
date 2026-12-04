@@ -1,1 +1,4 @@
+Flask
 psutil
+requests
+gunicorn
