@@ -1,0 +1,10 @@
+services:
+    - type: web
+    name: arran-control-center
+    env: docker
+    plan: free
+    envVars:
+            - key: DASHBOARD_USER
+        value: admin
+            - key: DASHBOARD_PASS
+        value: arran1234
