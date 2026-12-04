@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARAN // COMMANDER HUB 145G</title>
+<style>
+body{background:#070b14;color:#fff;font-family:sans-serif;padding:20px}
+.card{background:#111827;border:1px solid #22d3ee;border-radius:16px;padding:16px;margin:12px 0}
+h1{color:#22d3ee} button{background:#22d3ee;border:0;padding:10px 16px;border-radius:10px;font-weight:bold}
+input,select{width:100%;padding:10px;margin:6px 0;border-radius:10px;border:0}
+.small{color:#94a3b8;font-size:13px}
+</style>
+</head>
+<body>
+<h1>ARAN // COMMANDER HUB 145G</h1>
+<p class="small">Owner: อารัญ คหาปนะ | Level 100 PRESERVED | พี่น้องไม่ทิ้งกัน</p>
+
+<div class="card">
+<h2>🎯 Daily Missions</h2>
+<p>Code 45 min | Architecture | Survival | Runner</p>
+<p>If you do not run, you will never reach the star.</p>
+<button onclick="alert('Mission Saved ✓')">✅ บันทึก Mission</button>
+</div>
+
+<div class="card">
+<h2>📸 Slip OCR - เช็กสลิป</h2>
+<input type="text" id="amt" placeholder="ยอดเงิน เช่น 120">
+<input type="text" id="name" placeholder="ชื่อลูกค้า">
+<button onclick="checkSlip()">🔍 ตรวจสอบสลิป</button>
+<p id="result"></p>
+</div>
+
+<div class="card">
+<h2>📦 ARRAN SHOP - ช่วยขาย</h2>
+<p>เสื้อคัดเกรด 120 บาท / ชิ้น | ค่าคอม 30 บาท | ส่ง 50 บาท ฟรีส่งเมื่อครบ 1000 บาท</p>
+</div>
+
+<script>
+function checkSlip(){
+  const amt=document.getElementById('amt').value;
+  const name=document.getElementById('name').value;
+  document.getElementById('result').innerText = '✅ รับสลิป ' + amt + ' บาท จาก ' + name + ' แล้วครับพี';
+}
+</script>
+<p class="small">v10.1 Final - arran-control-center / commander-hub</p>
+</body>
+</html>
