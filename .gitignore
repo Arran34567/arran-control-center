@@ -1,0 +1,10 @@
+.env
+*.log
+health_status.json
+backup_status.json
+health_history.db
+backups/
+__pycache__/
+.cloudflared/
+.venv/
+venv/
