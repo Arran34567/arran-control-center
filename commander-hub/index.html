@@ -1,3 +1,39 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARAN Commander Hub 145G</title>
+<style>
+body{font-family:sans-serif;background:#0f172a;color:#fff;padding:20px;max-width:600px;margin:auto}
+h1{font-size:22px}
+.card{background:#1e293b;padding:16px;border-radius:12px;margin:12px 0}
+input{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:0;font-size:16px;box-sizing:border-box}
+button{width:100%;padding:14px;background:#22c55e;color:#fff;border:0;border-radius:10px;font-size:18px;font-weight:bold}
+.small{font-size:13px;color:#cbd5e1}
+</style>
+</head>
+<body>
+<h1>🚀 ARAN Commander Hub 145G</h1>
+<p class="small">โดย อารัญ คหาปนะ - พี่น้องไม่ทิ้งกัน</p>
+
+<div class="card">
+<h3>🧾 เช็คสลิป</h3>
+<input id="amt" type="number" placeholder="จำนวนเงิน เช่น 120">
+<input id="name" type="text" placeholder="ชื่อลูกค้า">
+<button onclick="checkSlip()">เช็คสลิป</button>
+<p id="result"></p>
+<div id="history" class="small"></div>
+</div>
+
+<div class="card">
+<h3>🎯 Mission วันนี้</h3>
+<p id="missionCount">Mission สำเร็จแล้ว 0 ครั้ง</p>
+<button onclick="addMission()">+ ทำ Mission สำเร็จ 1 ครั้ง</button>
+</div>
+
+<p class="small">v10.1 Final - arran-control-center / commander-hub</p>
+
 <script>
 function checkSlip(){
   const amt=document.getElementById('amt').value;
@@ -9,18 +45,29 @@ function checkSlip(){
   localStorage.setItem('aran_slips', JSON.stringify(list));
   let count = parseInt(localStorage.getItem('aran_mission_count') || '0') + 1;
   localStorage.setItem('aran_mission_count', count);
-  let r = document.getElementById('result');
-  if(!r){ r = document.createElement('p'); r.id='result'; document.body.appendChild(r); }
-  r.innerText = '✅ รับสลิป ' + amt + ' บาท จาก ' + name + ' แล้วครับพี | Mission สำเร็จแล้ว ' + count + ' ครั้ง';
+  document.getElementById('result').innerText = '✅ รับสลิป ' + amt + ' บาท จาก ' + name + ' แล้วครับพี | Mission สำเร็จแล้ว ' + count + ' ครั้ง';
   showHistory();
+  showMission();
 }
 function showHistory(){
   let list = JSON.parse(localStorage.getItem('aran_slips') || '[]');
   let el = document.getElementById('history');
-  if(!el){ el = document.createElement('div'); el.id='history'; document.body.appendChild(el); }
   if(list.length === 0){ el.innerHTML = 'ยังไม่มีประวัติครับพี'; return; }
-  el.innerHTML = list.slice(0,10).map(x => '• ' + x.time + ' - ' + x.name + ' : ' + x.amt + ' บาท').join('<br>');
+  el.innerHTML = '<b>ประวัติล่าสุด:</b><br>' + list.slice(0,10).map(x => '• ' + x.time + ' - ' + x.name + ' : ' + x.amt + ' บาท').join('<br>');
+}
+function addMission(){
+  let count = parseInt(localStorage.getItem('aran_mission_count') || '0') + 1;
+  localStorage.setItem('aran_mission_count', count);
+  showMission();
+  alert('🎉 Mission สำเร็จแล้ว ' + count + ' ครั้งครับพี');
+}
+function showMission(){
+  let count = parseInt(localStorage.getItem('aran_mission_count') || '0');
+  document.getElementById('missionCount').innerText = 'Mission สำเร็จแล้ว ' + count + ' ครั้ง';
 }
 showHistory();
+showMission();
 </script>
+</body>
+</html>
 
