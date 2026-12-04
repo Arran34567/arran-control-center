@@ -1,27 +1,35 @@
-# Arran Control Center - โดย อารัญ คหาปนะ
-import sqlite3, psutil
-from datetime import datetime
+# app.py - โดย อารัญ คหาปนะ
+# Arran Control Center - ระบบตรวจสุขภาพ + ซิงก์ YouTube + แจ้งเตือน LINE
+from flask import Flask, jsonify
+from health_check import check_health
+from youtube_sync import sync_youtube
+from backup_manager import run_backup
+from disk_watcher import check_disk
+from memory_guard import check_memory
 
-DB = "arran_live.db"
+app = Flask(__name__)
 
-def check_health():
-    cpu = psutil.cpu_percent(interval=0.3)
-    ram = psutil.virtual_memory().percent
-    disk = psutil.disk_usage("/").percent
-    print(f"[{datetime.now()}] CPU {cpu}% | RAM {ram}% | Disk {disk}%")
-    return {"cpu": cpu, "ram": ram, "disk": disk, "status": "healthy"}
+@app.route("/")
+def home():
+    return jsonify({"status": "OK", "owner": "อารัญ คหาปนะ", "message": "พี่น้องไม่ทิ้งกัน"})
 
-def sync_youtube(subs=1519, views=62060, videos=43):
-    conn = sqlite3.connect(DB)
-    c = conn.cursor()
-    c.execute("CREATE TABLE IF NOT EXISTS channel_stats (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at TEXT, subscribers INTEGER, total_views INTEGER, video_count INTEGER, notes TEXT)")
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    c.execute("INSERT INTO channel_stats VALUES (NULL, ?, ?, ?, ?, ?)", (now, subs, views, videos, "Auto-sync via YouTube API"))
-    conn.commit()
-    conn.close()
-    print(f"[{now}] ซิงก์ YouTube สำเร็จ | Subs: {subs:,} | Views: {views:,} | Videos: {videos}")
+@app.route("/health")
+def health():
+    return jsonify(check_health())
+
+@app.route("/youtube")
+def youtube():
+    return jsonify(sync_youtube())
+
+@app.route("/backup")
+def backup():
+    return jsonify({"backup": run_backup()})
+
+@app.route("/check")
+def check_all():
+    check_disk()
+    check_memory()
+    return jsonify({"disk": "checked", "memory": "checked", "health": check_health()})
 
 if __name__ == "__main__":
-    check_health()
-    sync_youtube()
-    print("Arran Control Center รันสำเร็จ")
+    app.run(host="0.0.0.0", port=5000)
