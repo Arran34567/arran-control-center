@@ -9,6 +9,8 @@
 ```bash
 pip install -r requirements.txt
 python App-V1-4.py
+```
+
 ---
 ## TITAN V22.0 - ใหม่ล่าสุด
 
@@ -25,5 +27,8 @@ python App-V1-4.py
 **วิธีรัน:**
 ```bash
 pip install -r requirements.txt
-python main_v12.py**เจ้าของ:** อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว
+python main_v12.py
+```
 
+---
+**เจ้าของ:** อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว
