@@ -1,13 +1,11 @@
 # Arran Control Center
 ระบบตรวจสุขภาพ + ซิงก์ YouTube + แจ้งเตือน LINE โดย อารัญ คหาปนะ
 
-## วิธีรัน
-pip install -r requirements.txt
-python app.py
+## ไฟล์ตัวใหม่ล่าสุด
+**ตัวจริงตอนนี้คือ `App-V1-4.py` ครับ**
+ตัวเก่า `app.py` เก็บไว้เฉยๆ ไม่ต้องใช้แล้วครับ
 
-## ฟีเจอร์
-- ตรวจ CPU / RAM / Disk
-- ซิงก์ยอด YouTube Subs / Views / Videos
-- กัน Memory Leak - Restart ตัวเอง
-- กัน Disk เต็ม - ลบ Log เก่า
-- กัน YouTube Quota หมด - ใช้แคช
+## วิธีรัน ตัวใหม่ v1.4
+```bash
+pip install -r requirements.txt
+python App-V1-4.py
