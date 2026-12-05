@@ -23,7 +23,7 @@ HUB_CONFIG = {
 
 LOG_FILE = "system_auto_log.txt"
 STATUS_FILE = "hub_status.json"
-CHECK_INTERVAL = 60
+CHECK_INTERVAL = 3600  # รันอัตโนมัติทุกๆ 1 ชั่วโมง (3600 วินาที) - ประหยัดแบต + กันโดนบล็อกบอท
 
 def write_log(message):
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -73,7 +73,7 @@ def run_autonomous_system():
                 write_log(f"   ✔ {platform}: {status}")
             sync_hub_data(scan_results)
             write_log(f"   💾 ซิงค์ข้อมูลลงไฟล์ '{STATUS_FILE}' เรียบร้อยแล้ว")
-            write_log(f"⏳ ระบบสแตนด์บายปลอดภัย... จะทำงานรอบถัดไปในอีก {CHECK_INTERVAL} วินาที\n")
+            write_log(f"⏳ ระบบสแตนด์บายปลอดภัย... จะทำงานรอบถัดไปในอีก 1 ชั่วโมง\n")
             cycle += 1
             time.sleep(CHECK_INTERVAL)
         except KeyboardInterrupt:
