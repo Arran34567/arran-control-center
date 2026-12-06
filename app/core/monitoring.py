@@ -6,10 +6,7 @@ from app.models.scan import ScanRecord
 
 router = APIRouter(tags=["monitoring"])
 
-async def get_db():
-    # ใส่ get_db ตัวจริงของคุณตรงนี้
-    # from app.core.database import get_db
-    yield None
+from app.core.database import get_db
 
 @router.get("/metrics")
 async def get_metrics(db: AsyncSession = Depends(get_db)):
