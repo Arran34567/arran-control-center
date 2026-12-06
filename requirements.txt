@@ -1,4 +1,3 @@
 Flask
 psutil
-requests
-gunicorn
+[STRIPPED 65 bytes]
