@@ -8,11 +8,7 @@ from app.models.scan import ScanRecord
 
 router = APIRouter(prefix="/scans", tags=["scans"])
 
-# ถ้าในโปรเจกต์คุณมี get_db อยู่แล้ว ให้ลบ function นี้ทิ้ง แล้ว import ของเดิมมาใช้แทน
-# from app.core.database import get_db
-async def get_db():
-    # ใส่ get_db ตัวจริงของคุณตรงนี้
-    yield None
+from app.core.database import get_db
 
 @router.post("/scan")
 async def scan_file(
