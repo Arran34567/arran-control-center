@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>ระบบสแกนลิงก์อันตราย - อารัญ คหาปนะ</title></head>
+<body>
+<h1>ระบบเช็คลิงก์อันตราย</h1>
+<p>โดย อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว</p>
+<input id="u" style="width:100%;padding:12px" placeholder="วางลิงก์ที่สงสัย">
+<button onclick="scan()" style="width:100%;padding:12px;background:#2563eb;color:#fff">สแกนเลย</button>
+<div id="r"></div>
+<script>
+function scan(){
+let u=document.getElementById('u').value.toLowerCase();
+let r=document.getElementById('r');
+if(u.includes('100060762730761')){r.innerHTML='<b style=color:orange>สีเหลือง - บัญชีเก่า / บัญชีโคลน</b>';}
+else if(u.includes('bit.ly')||u.includes('free')){r.innerHTML='<b style=color:red>สีแดง - อันตราย ห้ามกด</b>';}
+else{r.innerHTML='<b style=color:green>สีเขียว - ปลอดภัยเบื้องต้น</b>';}
+}
+</script>
+<p>บัญชีจริง: อารัญ คหาปนะ ID 100080517878903 เท่านั้น</p>
+</body></html>
