@@ -1,3 +1,9 @@
 Flask
 psutil
-[STRIPPED 65 bytes]
+requests
+gunicorn
+fastapi
+uvicorn
+sqlalchemy
+aiosqlite
+python-multipart
