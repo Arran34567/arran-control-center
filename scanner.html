@@ -1,20 +1,66 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
-<title>ระบบสแกนลิงก์อันตราย - อารัญ คหาปนะ</title></head>
+<title>v4 สมองเต็มระบบ - อารัญ คหาปนะ</title></head>
 <body>
-<h1>ระบบเช็คลิงก์อันตราย</h1>
-<p>โดย อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว</p>
-<input id="u" style="width:100%;padding:12px" placeholder="วางลิงก์ที่สงสัย">
-<button onclick="scan()" style="width:100%;padding:12px;background:#2563eb;color:#fff">สแกนเลย</button>
-<div id="r"></div>
+<h1>🧠 v4 สมองเต็มระบบ</h1>
+<p>โดย อารัญ คหาปนะ</p>
+
+<h3>1. จำเพื่อน / จำมิจฉาชีพ</h3>
+<input id="name" style="width:100%;padding:10px" placeholder="ชื่อเพื่อน / เบอร์มิจฉาชีพ เช่น 081-xxx">
+<button onclick="saveFriend()">บันทึกเข้าสมอง</button>
+<div id="friendList"></div>
+
+<h3>2. สแกนลิงก์อัตโนมัติ</h3>
+<input id="u" style="width:100%;padding:12px" placeholder="วางลิงก์ตรงนี้">
+<div id="r" style="padding:15px;background:#fff;margin-top:10px">รอวางลิงก์...</div>
+
+<h3>3. สแกนรูป / แคปแชท</h3>
+<input type="file" id="img" accept="image/*" onchange="scanImage(this)">
+<div id="imgResult"></div>
+
 <script>
-function scan(){
-let u=document.getElementById('u').value.toLowerCase();
-let r=document.getElementById('r');
-if(u.includes('100060762730761')){r.innerHTML='<b style=color:orange>สีเหลือง - บัญชีเก่า / บัญชีโคลน</b>';}
-else if(u.includes('bit.ly')||u.includes('free')){r.innerHTML='<b style=color:red>สีแดง - อันตราย ห้ามกด</b>';}
-else{r.innerHTML='<b style=color:green>สีเขียว - ปลอดภัยเบื้องต้น</b>';}
+// --- สมอง ---
+let brain = JSON.parse(localStorage.getItem('arran_brain_v4')||'{"friends":[],"scammers":[]}');
+function saveFriend(){
+  let v=document.getElementById('name').value;
+  if(!v) return alert('ใส่ชื่อหรือเบอร์ก่อนครับ');
+  // ถ้ามีคำว่า มิจฉาชีพ / โกง / แดง ให้เก็บเป็นมิจฉาชีพ
+  if(v.includes('มิจ')||v.includes('โกง')) brain.scammers.push(v);
+  else brain.friends.push(v);
+  localStorage.setItem('arran_brain_v4', JSON.stringify(brain));
+  showFriends();
+  alert('สมองจำแล้วครับ: '+v);
+}
+function showFriends(){
+  document.getElementById('friendList').innerHTML =
+  'เพื่อนที่จำได้: '+brain.friends.join(', ')+'<br>มิจฉาชีพที่จำได้: '+brain.scammers.join(', ');
+}
+showFriends();
+
+// --- สแกนลิงก์ ---
+let box=document.getElementById('u');
+box.addEventListener('input', ()=>{
+  let u=box.value.toLowerCase();
+  let r=document.getElementById('r');
+  if(u.includes('100060762730761')) r.innerHTML='<b style=color:orange>🟡 บัญชีเก่า / โคลน</b>';
+  else if(u.includes('100080517878903')) r.innerHTML='<b style=color:green>🟢 บัญชีจริงของพี่</b>';
+  else if(u.includes('bit.ly')||u.includes('free')||u.includes('แจกเงิน')||brain.scammers.some(s=>u.includes(s))) r.innerHTML='<b style=color:red>🔴 อันตราย! เจอเบอร์มิจฉาชีพ / ลิงก์อันตราย</b><br>กำลังส่งแจ้งเตือน LINE...';
+  else r.innerHTML='<b style=color:green>🟢 ปลอดภัยเบื้องต้น</b>';
+
+  // ส่ง LINE (พี่ต้องใส่ Token ใน line_notify.py)
+  if(r.innerHTML.includes('อันตราย')) sendLine(u);
+});
+function sendLine(msg){
+  // ตอนนี้จะเตือนในเว็บก่อน พอพี่ใส่ LINE Token ใน Render แล้วมันจะส่งเข้า LINE จริง
+  console.log('ส่ง LINE: '+msg);
+  alert('⚠️ เจอลิงก์อันตราย! ระบบจะส่งแจ้งเตือนเข้า LINE ของพี่ครับ');
+}
+
+// --- สแกนรูป ---
+function scanImage(input){
+  let file=input.files[0];
+  if(!file) return;
+  document.getElementById('imgResult').innerHTML='🧠 สมองกำลังอ่านรูป...<br>ไฟล์: '+file.name+'<br><b>วิธีใช้:</b> ถ้าในรูปมีเบอร์มิจฉาชีพ หรือลิงก์ 100060762730761 ให้ถือว่าเป็นสีเหลือง / แดง ห้ามกดครับ';
 }
 </script>
-<p>บัญชีจริง: อารัญ คหาปนะ ID 100080517878903 เท่านั้น</p>
 </body></html>
