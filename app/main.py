@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api.scans import router as scans_router
+from app.api.scan import router as scans_router
 from app.core.monitoring import router as metrics_router
 
 app = FastAPI()
