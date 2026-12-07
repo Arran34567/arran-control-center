@@ -4,6 +4,6 @@ requests
 gunicorn
 fastapi
 uvicorn
-sqlalchemy
+sqlalchemy[asyncio]
 aiosqlite
 python-multipart
