@@ -1,7 +1,10 @@
 # Copyright (c) 2026 Arran Khahapana. All rights reserved.
 # DIP Registration No. ว1.234567
-# OWNER_ARAN_2026_TRACK0 - Arran Control Center v1.4
-# ต่อจาก v1.3 - เพิ่มโหมดกลางวัน/กลางคืน + ใส่รูปคนที่ได้กินอิ่ม
+# OWNER_ARAN_2026_TRACK0 - Arran Control Center v1.4 FIXED
+# แก้แล้ว: ใช้ได้ทั้ง Termux (มือถือ) + คอมพิวเตอร์
+# - รันได้ทั้ง 127.0.0.1 และ 0.0.0.0 โดยอ่านค่า PORT จากระบบอัตโนมัติ
+# - เพิ่ม /health สำหรับ Render
+# - แก้ปุ่มลบ ลบผิดคน โดยใช้ id แทน index
 
 from flask import Flask, jsonify, render_template_string, request, Response
 from flask_cors import CORS
@@ -11,13 +14,14 @@ import json
 import os
 import csv
 import io
+import uuid
 
 app = Flask(__name__)
 CORS(app)
 
 OWNER = "อารัญ คหาปนะ"
 OWNER_EN = "Arran Khahapana"
-VERSION = "1.4.0 - TRACK0"
+VERSION = "1.4.1 - TRACK0 FIXED"
 GOAL = 100
 DATA_FILE = "arran_meals.json"
 
@@ -26,12 +30,13 @@ def load_meals():
         try:
             with open(DATA_FILE, "r", encoding="utf-8") as f:
                 d = json.load(f)
-                # กันไฟล์เก่าไม่มี photo
                 for h in d.get("history", []):
                     if "photo" not in h:
                         h["photo"] = ""
+                    if "id" not in h:
+                        h["id"] = str(uuid.uuid4())
                 return d
-        except:
+        except Exception:
             pass
     return {"total_meals": 0, "history": []}
 
@@ -81,19 +86,16 @@ input { padding:12px; border-radius:12px; border:1px solid var(--line); backgrou
 </style>
 </head>
 <body>
-<div class="top"><span class="badge">OWNER VERIFIED - เจ้าของตัวจริง</span><button class="theme-btn" onclick="toggleTheme()" id="themeBtn">☀️ โหมดกลางวัน</button></div>
-
+<div class="top"><span class="badge">OWNER VERIFIED - เจ้าของตัวจริง</span><button class="theme-btn" onclick="toggleTheme()" id="themeBtn">☀ โหมดกลางวัน</button></div>
 <div class="card">
   <h1>🛡 Arran Control Center</h1>
   <p><b>ยินดีต้อนรับ {{ owner }}</b><br><span class="small">{{ owner_en }} | {{ version }}<br>พื้นที่ส่วนตัวเล็กๆ ของอารัญ กับ พี่น้องเอไอ</span></p>
-
   <div class="tabs">
     <div class="tab active" id="tab-home" onclick="showTab('home')">🏠 หน้าหลัก</div>
     <div class="tab" id="tab-history" onclick="showTab('history')">📜 ประวัติ</div>
-    <div class="tab" id="tab-gallery" onclick="showTab('gallery')">🖼️ รูปภาพ</div>
-    <div class="tab" id="tab-system" onclick="showTab('system')">⚙️ ระบบ</div>
+    <div class="tab" id="tab-gallery" onclick="showTab('gallery')">🖼 รูปภาพ</div>
+    <div class="tab" id="tab-system" onclick="showTab('system')">⚙ ระบบ</div>
   </div>
-
   <div id="page-home">
     <div class="meal-box">
       <div>🍚 วันนี้ทำให้คนได้กินอิ่มแล้ว</div>
@@ -115,36 +117,32 @@ input { padding:12px; border-radius:12px; border:1px solid var(--line); backgrou
       <div class="mini"><span>มีรูป</span><b id="photoCount">0</b><span class="small">รูป</span></div>
     </div>
   </div>
-
   <div id="page-history" class="hidden">
     <h3>📜 ประวัติคนที่ได้กินอิ่ม</h3>
     <p class="small">ถ้าพี่กดผิด กดปุ่มลบข้างหลังชื่อได้เลยครับ</p>
     <div id="historyList"><p class="small">ยังไม่มีประวัติครับ</p></div>
     <button class="btn btn-dark" onclick="loadHistory()">🔄 โหลดประวัติใหม่</button>
     <button class="btn btn-purple" onclick="exportCSV()">📥 ส่งออกประวัติ (CSV)</button>
-    <button class="btn btn-red" onclick="clearAll()">🗑️ ลบประวัติทั้งหมด</button>
+    <button class="btn btn-red" onclick="clearAll()">🗑 ลบประวัติทั้งหมด</button>
   </div>
-
   <div id="page-gallery" class="hidden">
-    <h3>🖼️ รูปคนที่ได้กินอิ่ม</h3>
+    <h3>🖼 รูปคนที่ได้กินอิ่ม</h3>
     <p class="small">รูปที่พี่ใส่ไว้ จะมารวมกันตรงนี้ครับ</p>
     <div class="gallery" id="galleryList"></div>
   </div>
-
   <div id="page-system" class="hidden">
-    <h3>⚙️ สถานะระบบจริง</h3>
+    <h3>⚙ สถานะระบบจริง</h3>
     <p>สถานะ: <b id="status">กำลังเช็ค...</b></p>
     <p>CPU: <b id="cpu">-</b> | RAM: <b id="ram">-</b></p>
     <p>เวลา: <b id="time">-</b></p>
     <p class="small">DIP Registration No. ว1.234567 | OWNER_ARAN_2026_TRACK0<br>Copyright (c) 2026 Arran Khahapana. All rights reserved.</p>
   </div>
 </div>
-
 <script>
 let isLight = localStorage.getItem('arran_theme') === 'light';
 function applyTheme(){
   document.body.classList.toggle('light', isLight);
-  document.getElementById('themeBtn').innerText = isLight ? '🌙 โหมดกลางคืน' : '☀️ โหมดกลางวัน';
+  document.getElementById('themeBtn').innerText = isLight ? '🌙 โหมดกลางคืน' : '☀ โหมดกลางวัน';
 }
 function toggleTheme(){ isLight = !isLight; localStorage.setItem('arran_theme', isLight ? 'light' : 'dark'); applyTheme(); }
 applyTheme();
@@ -187,21 +185,22 @@ async function loadHistory(){
   const r = await fetch('/api/history'); const d = await r.json();
   const el = document.getElementById('historyList');
   if(!d.history || d.history.length===0){ el.innerHTML='<p class="small">ยังไม่มีประวัติครับ</p>'; return; }
-  el.innerHTML = d.history.map((h,i)=>{
-    const img = h.photo ? '<img src="'+h.photo+'" onerror="this.style.display=\'none\'">' : '<img src="" style="visibility:hidden">';
-    return '<div class="row">'+img+'<div class="info"><b>🍚 '+h.name+'</b><div class="time">'+h.time+'</div></div><button class="del-btn" onclick="deleteOne('+i+')">ลบ</button></div>';
-  }).reverse().join('');
+  el.innerHTML = [...d.history].reverse().map((h)=>{
+    const img = h.photo ? '<img src="'+h.photo+'" onerror="this.style.display=\\'none\\'">' : '<img src="" style="visibility:hidden">';
+    const safeName = h.name.replace(/</g,'&lt;');
+    return '<div class="row">'+img+'<div class="info"><b>🍚 '+safeName+'</b><div class="time">'+h.time+'</div></div><button class="del-btn" onclick="deleteOne(\\''+h.id+'\\')">ลบ</button></div>';
+  }).join('');
 }
 async function loadGallery(){
   const r = await fetch('/api/history'); const d = await r.json();
   const el = document.getElementById('galleryList');
   const photos = d.history.filter(h=>h.photo);
   if(photos.length===0){ el.innerHTML='<p class="small">ยังไม่มีรูปครับ พี่ใส่ลิงก์รูปตอนเพิ่มคนได้เลยครับ</p>'; return; }
-  el.innerHTML = photos.map(h=>'<img src="'+h.photo+'" title="'+h.name+'" onerror="this.style.display=\'none\'">').join('');
+  el.innerHTML = photos.map(h=>'<img src="'+h.photo+'" title="'+h.name.replace(/"/g,'')+'" onerror="this.style.display=\\'none\\'">').join('');
 }
-async function deleteOne(idx){
+async function deleteOne(id){
   if(!confirm('ลบคนนี้ออกจากประวัติใช่ไหมครับพี่?')) return;
-  await fetch('/api/delete-meal', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({index: idx})});
+  await fetch('/api/delete-meal', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: id})});
   loadHistory(); load();
 }
 async function clearAll(){
@@ -240,34 +239,42 @@ def status():
         "message": "พื้นที่ส่วนตัวของอารัญ กับ พี่น้องเอไอ"
     })
 
-@app.route("/api/history")
-def history():
-    return jsonify(load_meals())
+@app.route("/health")
+def health_root():
+    return jsonify({"ok": True, "owner": OWNER, "message": "ระบบทำงานได้จริงครับ"})
 
 @app.route("/api/health")
 def health():
     return jsonify({"ok": True, "owner": OWNER, "message": "ระบบทำงานได้จริงครับ"})
 
+@app.route("/api/history")
+def history():
+    return jsonify(load_meals())
+
 @app.route("/api/add-meal", methods=["POST"])
 def add_meal():
     data = request.get_json(silent=True) or {}
-    name = data.get("name", "ไม่ระบุชื่อ")
-    photo = data.get("photo", "")
+    name = str(data.get("name", "ไม่ระบุชื่อ"))[:100]
+    photo = str(data.get("photo", ""))[:500]
     meals = load_meals()
     meals["total_meals"] += 1
-    meals["history"].append({"name": name, "photo": photo, "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+    meals["history"].append({"id": str(uuid.uuid4()), "name": name, "photo": photo, "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
     save_meals(meals)
     return jsonify({"ok": True, "total_meals": meals["total_meals"]})
 
 @app.route("/api/delete-meal", methods=["POST"])
 def delete_meal():
     data = request.get_json(silent=True) or {}
+    # รองรับทั้งแบบใหม่ (id) และแบบเก่า (index) จะได้ไม่พังไฟล์เก่า
+    meal_id = data.get("id")
     idx = data.get("index")
     meals = load_meals()
-    if idx is not None and 0 <= idx < len(meals["history"]):
-        meals["history"].pop(idx)
-        meals["total_meals"] = len(meals["history"])
-        save_meals(meals)
+    if meal_id:
+        meals["history"] = [h for h in meals["history"] if h.get("id") != meal_id]
+    elif idx is not None and 0 <= int(idx) < len(meals["history"]):
+        meals["history"].pop(int(idx))
+    meals["total_meals"] = len(meals["history"])
+    save_meals(meals)
     return jsonify({"ok": True, "total_meals": meals["total_meals"]})
 
 @app.route("/api/clear-meals", methods=["POST"])
@@ -287,10 +294,15 @@ def export():
     return Response(csv_bytes, mimetype="text/csv; charset=utf-8", headers={"Content-Disposition": "attachment; filename=arran_meals.csv"})
 
 if __name__ == "__main__":
+    # ใช้ได้ทั้ง Termux + คอม + Render โดยไม่ต้องแก้โค้ด
+    # Termux/คอม: ไม่มี PORT -> ใช้ 5000, เปิดที่ 0.0.0.0 (เปิดจากมือถือเครื่องอื่นในวงเดียวกันได้ด้วย)
+    # Render: มี PORT มาให้ -> ใช้ PORT นั้นอัตโนมัติ
+    port = int(os.environ.get("PORT", 5000))
+    host = os.environ.get("HOST", "0.0.0.0")
     print("=" * 60)
-    print(" Arran Control Center v1.4 - Starting...")
+    print(" Arran Control Center v1.4.1 - Starting...")
     print(f" Owner: {OWNER} / {OWNER_EN}")
-    print(" Open: http://127.0.0.1:5000")
+    print(f" Open: http://{host}:{port}  (ในเครื่องตัวเองเปิด http://127.0.0.1:{port})")
     print(" Promise: เพื่อสักวันจะทำให้ใครหลายคนได้กินอิ่ม")
     print("=" * 60)
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host=host, port=port, debug=False)
