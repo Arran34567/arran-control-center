@@ -1,3 +1,11 @@
+![Owner](https://img.shields.io/badge/OWNER-อารัญ%20คหาปนะ-FF0000?style=for-the-badge&logo=github)
+![Device](https://img.shields.io/badge/Device-A14%205G%20SM--A146P-00FF00?style=for-the-badge&logo=samsung)
+![Status](https://img.shields.io/badge/STATUS-SOLE%20OWNER%20LOCKED-000000?style=for-the-badge&logo=security)
+
+> 👑 **SOLE OWNER LOCKED - อารัญ คหาปนะ @Arran34567 - สิทธิ์ขาดหนึ่งเดียว 100% - ห้ามผู้ใดแอบอ้าง**
+
+---
+
 # Arran Control Center
 ระบบตรวจสุขภาพ + ซิงก์ YouTube + แจ้งเตือน LINE โดย อารัญ คหาปนะ
 
@@ -9,26 +17,3 @@
 ```bash
 pip install -r requirements.txt
 python App-V1-4.py
-```
-
----
-## TITAN V22.0 - ใหม่ล่าสุด
-
-ระบบ TITAN V22.0 สำหรับ YouTube + ฐานข้อมูล ป้องกันข้อมูลซ้ำ กันไฟล์พัง
-
-**ไฟล์หลัก:**
-- `main_v12.py` - โปรแกรมหลัก TITAN V22.0
-- `db_health_guardian.py` - ตรวจสุขภาพฐานข้อมูลก่อนรันทุกครั้ง
-- `safe_merge.py` - รวมข้อมูลแบบปลอดภัย ไม่ทับของเก่า
-- `auto_sync_6h.py` - ซิงก์อัตโนมัติทุก 6 ชั่วโมง + แบ็กอัพ
-- `TITAN_BASE_V3_CORRECTED_STRUCTURE.json` - โครงสร้างฐานข้อมูล
-- `CLOUD_SYNC_LOG_V31.json` - ประวัติการซิงก์
-
-**วิธีรัน:**
-```bash
-pip install -r requirements.txt
-python main_v12.py
-```
-
----
-**เจ้าของ:** อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว
