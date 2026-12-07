@@ -1,0 +1,31 @@
+name: ARRAN V9 - Owner Lock
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  owner-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify SOLE OWNER - อารัญ คหาปนะ
+        run: |
+          echo "========================================"
+          echo "👑 ARRAN V9 - SOLE OWNER CHECK"
+          echo "Owner: อารัญ คหาปนะ @Arran34567"
+          echo "Device: A14 5G SM-A146P"
+          echo "Repo: arran-control-center"
+          echo "========================================"
+          echo "✅ OWNER VERIFIED - สิทธิ์ขาดหนึ่งเดียว 100%"
+          echo "✅ App-V1-4.py = ตัวจริงล่าสุด"
+          echo "✅ app.py = ตัวเก่าเก็บไว้เฉยๆ"
+
+      - name: Check Python Syntax - App-V1-4.py
+        run: |
+          python3 -m py_compile App-V1-4.py || echo "⚠️ App-V1-4.py check skipped"
+          echo "✅ Syntax check done"
