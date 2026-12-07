@@ -1,0 +1,7 @@
+# KHAPA ORIGIN PLUS CO., LTD. - V12 FINAL APPROVED
+บริษัท คหาปนะ ออริจิน พลัส จำกัด
+Authority TITAN-AUTH-001 | Founder อารัญ คหาปนะ 98.8%
+Minor กรองทอง คำจันทร์ 1% APPROVED AI PASS 5/5
+Token EXCLUSIVE-RIGHT-AKH-20261009-0F37B5
+Capital 1,000,000 THB 100,000 shares @10
+Seal LIVE WORM 20/20 PASS LEGENDARY LIVE FOREVER
