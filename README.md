@@ -1,6 +1,6 @@
-![Owner](https://img.shields.io/badge/OWNER-อารัญ%20คหาปนะ-FF0000?style=for-the-badge&logo=github)
-![Device](https://img.shields.io/badge/Device-A14%205G%20SM--A146P-00FF00?style=for-the-badge&logo=samsung)
-![Status](https://img.shields.io/badge/STATUS-SOLE%20OWNER%20LOCKED-000000?style=for-the-badge&logo=security)
+![Owner](https://shields.io)
+![Device](https://shields.io)
+![Status](https://shields.io)
 
 > 👑 **SOLE OWNER LOCKED - อารัญ คหาปนะ @Arran34567 - สิทธิ์ขาดหนึ่งเดียว 100% - ห้ามผู้ใดแอบอ้าง**
 
@@ -17,3 +17,13 @@
 ```bash
 pip install -r requirements.txt
 python App-V1-4.py
+```
+
+### System Status
+```json
+{
+  "owner": "อารัญ คหาปนะ",
+  "status": "OK",
+  "system": "ARUN ระบบจริง"
+}
+```
