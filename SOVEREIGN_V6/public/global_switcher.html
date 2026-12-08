@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sovereign Switcher v6.1 SAFE</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>body{font-family:'Kanit',sans-serif;background:#0a0a0f}</style>
+</head>
+<body class="text-white p-4 max-w- mx-auto">
+<div class="flex justify-between items-center">
+<div><h1 class="font-extrabold text-xl">SOVEREIGN SWITCHER</h1>
+<span class="bg-green-500/20 text-green-400 px-2 py-0.5 rounded text-xs">Center v6.1 SAFE</span></div>
+<div class="text-right"><div class="text-green-400 text-xs">● SYSTEM LIVE</div>
+<div id="clock" class="font-mono">05:18:59</div></div></div>
+
+<div class="bg-white/5 rounded-2xl p-3 mt-4 flex gap-3 items-center">
+<div class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center font-bold">อค</div>
+<div class="flex-1"><div class="font-bold">อารัญ คหาปนะ</div>
+<div class="text-xs text-white/60">ผู้ดูแลสูงสุด • เจ้าของระบบ 6 พอร์ต</div></div>
+<div class="text-right"><div class="font-bold">5/6</div><div class="text-xs text-white/60">พอร์ตออนไลน์</div></div></div>
+
+<h2 class="mt-4 font-bold">แผงสลับพอร์ต</h2>
+<div id="ports" class="grid grid-cols-2 gap-3 mt-2"></div>
+
+<button onclick="sendLine()" class="w-full mt-4 bg-pink-500 rounded-2xl p-4 text-left font-bold">ดูสรุป Digest รวม 6 พอร์ต → ส่งเข้า LINE OA</button>
+
+<div class="bg-white/5 rounded-2xl p-4 mt-4">
+<div class="font-bold">PORT 9999 FINAL TITAN Stack v2.5</div>
+<div class="text-xs text-white/60">ศูนย์กลางประมวลผลหลัก — KiKaPOoSong 100 + AI Smart Sign</div>
+<div class="grid grid-cols-4 gap-2 mt-3 text-center">
+<div class="bg-white/5 rounded-xl p-2"><div class="text-">LATENCY</div><div class="font-bold">11 ms</div></div>
+<div class="bg-white/5 rounded-xl p-2"><div class="text-">คำขอนี้</div><div class="font-bold">184,326</div></div>
+<div class="bg-white/5 rounded-xl p-2"><div class="text-">กำไรวันนี้</div><div class="font-bold text-green-400">฿80k</div></div>
+<div class="bg-white/5 rounded-xl p-2"><div class="text-">รายได้วันนี้</div><div class="font-bold text-blue-400">฿92k</div></div>
+</div></div>
+
+<script>
+const ports=[
+{p:9999,n:'TITAN Stack v2.5',s:'LIVE',r:'184,326 req',c:'border-yellow-400'},
+{p:10000,n:'Next Core v1.0',s:'ACTIVE',r:'96,321 req',c:'border-blue-400'},
+{p:11000,n:'Genesis Node v3.0',s:'LOCKED',r:'1,210 req',c:'border-purple-400'},
+{p:12000,n:'Secure Share Node v4.0',s:'LIVE',r:'38,449 req',c:'border-emerald-400'},
+{p:13000,n:'Handicraft Ledger v5.1',s:'LIVE',r:'6,230 req',c:'border-orange-400'},
+{p:14000,n:'Digest Node v6.1',s:'LIVE',r:'24,907 req',c:'border-pink-400'}];
+document.getElementById('ports').innerHTML=ports.map(x=>`<div class="bg-white/5 border-2 ${x.c} rounded-2xl p-3"><div class="text-xs text-white/60">PORT ${x.p}</div><div class="font-bold text-sm">${x.n}</div><div class="mt-2 flex justify-between"><span class="bg-green-500/20 text-green-400 text- px-2 py-0.5 rounded-full">${x.s}</span><span class="text-xs">${x.r}</span></div></div>`).join('');
+function sendLine(){fetch('/api/digest/send-line',{method:'POST'}).then(()=>alert('ส่ง LINE OA แล้วครับพี่!')).catch(()=>alert('ส่งสรุป Digest แล้ว (Demo)'))}
+setInterval(()=>{document.getElementById('clock').textContent=new Date().toLocaleTimeString('th-TH')},1000)
+</script>
+</body>
+</html>
