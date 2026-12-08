@@ -1,0 +1,23 @@
+version: '3'
+services:
+  next-core:
+    image: node:20
+    container_name: sovereign-next-core
+    ports:
+      - "10000:10000"
+    volumes:
+      - ./public:/app/public
+    environment:
+      - LINE_OA_TOKEN=${LINE_OA_TOKEN}
+    restart: always
+
+  digest:
+    image: node:20
+    container_name: sovereign-digest
+    ports:
+      - "14000:14000"
+    volumes:
+      - ./server:/app/server
+    environment:
+      - LINE_OA_TOKEN=${LINE_OA_TOKEN}
+    restart: always
