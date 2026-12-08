@@ -24,6 +24,16 @@ OWNER_EN = "Arran Khahapana"
 VERSION = "1.4.1 - TRACK0 FIXED"
 GOAL = 100
 DATA_FILE = "arran_meals.json"
+STATUS_FILE = "ARUN_STATUS.json"
+
+def load_system_status():
+    if os.path.exists(STATUS_FILE):
+        try:
+            with open(STATUS_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"owner": OWNER, "status": "OK", "system": "ARUN ระบบจริง"}
 
 def load_meals():
     if os.path.exists(DATA_FILE):
@@ -277,7 +287,30 @@ def delete_meal():
     save_meals(meals)
     return jsonify({"ok": True, "total_meals": meals["total_meals"]})
 
-@app.route("/api/clear-meals", methods=["POST"])
+@app.route("/api/clear-meals", methods=["POST"]) @app.route("/api/status")
+def status():
+    meals = load_meals()
+    sys_info = load_system_status()
+    today = datetime.datetime.now().strftime("%Y-%m-%d")
+    today_count = sum(1 for h in meals["history"] if h.get("time","").startswith(today))
+    photo_count = sum(1 for h in meals["history"] if h.get("photo"))
+    pct = min(100, round(meals["total_meals"]/GOAL*100)) if GOAL else 0
+    return jsonify({
+        "owner": sys_info.get("owner", OWNER),
+        "owner_en": OWNER_EN,
+        "version": VERSION,
+        "system": sys_info.get("system", "ARUN ระบบจริง"),
+        "status": f"{sys_info.get('system', 'ARUN ระบบจริง')} - {sys_info.get('status', 'OK')}",
+        "cpu_percent": psutil.cpu_percent(interval=0.1),
+        "ram_percent": psutil.virtual_memory().percent,
+        "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "total_meals": meals["total_meals"],
+        "today_meals": today_count,
+        "photo_count": photo_count,
+        "goal": GOAL, "percent": pct,
+        "message": "พื้นที่ส่วนตัวของอารัญ กับ พี่น้องเอไอ"
+    })
+
 def clear_meals():
     save_meals({"total_meals": 0, "history": []})
     return jsonify({"ok": True, "total_meals": 0})
