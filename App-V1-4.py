@@ -225,10 +225,6 @@ load(); setInterval(load, 3000);
 </html>
 """
 
-@app.route("/")
-def home():
-    return render_template_string(HTML_PAGE, owner=OWNER, owner_en=OWNER_EN, version=VERSION)
-
 @app.route("/api/status")
 def status():
     meals = load_meals()
