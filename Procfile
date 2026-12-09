@@ -1,2 +1,1 @@
-web: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-
+web: gunicorn -w 2 -b 0.0.0.0:${PORT:-10000} App-V1-4:app
