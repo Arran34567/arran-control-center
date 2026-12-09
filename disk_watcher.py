@@ -1,29 +1,46 @@
 # disk_watcher.py - โดย อารัญ คหาปนะ
-# กัน Disk เต็ม - ลบ Log เก่าอัตโนมัติ
+# ตรวจพื้นที่ดิสก์และรายงานสถานะเข้า ARRAN CONTROL CENTER
+
 import os
 import shutil
-import time
-from datetime import datetime, timedelta
+from hub_client import report_node
 
-LOG_DIR = "./logs"
 LIMIT_PERCENT = 85
-KEEP_DAYS = 7
+TARGET_PATH = os.environ.get("DISK_WATCH_PATH", "/")
 
-def check_disk():
-    total, used, free = shutil.disk_usage("/")
-    percent = used / total * 100
-    print(f"Disk: {percent:.1f}% ใช้ไปแล้ว")
-    if percent > LIMIT_PERCENT:
-        print("Disk ใกล้เต็ม! กำลังลบ Log เก่า...")
-        cutoff = datetime.now() - timedelta(days=KEEP_DAYS)
-        if os.path.exists(LOG_DIR):
-            for f in os.listdir(LOG_DIR):
-                fp = os.path.join(LOG_DIR, f)
-                if os.path.getmtime(fp) < cutoff.timestamp():
-                    os.remove(fp)
-                    print(f"ลบ Log เก่า: {f}")
+
+def check_disk(path: str = TARGET_PATH, limit_percent: float = LIMIT_PERCENT) -> bool:
+    usage = shutil.disk_usage(path)
+    used_percent = round((usage.used / usage.total) * 100, 2) if usage.total > 0 else 0.0
+    print(f"Disk ({path}): {used_percent}% ใช้ไปแล้ว")
+
+    if used_percent > limit_percent:
+        print(f"Disk เกิน {limit_percent}%! แจ้งเตือนเข้าศูนย์กลาง...")
+        try:
+            report_node(
+                node_id="disk-watcher",
+                name="Disk Watcher",
+                role="Disk & Log Monitor",
+                status="ALERT",
+                note=f"Disk {used_percent}% > {limit_percent}% ({path})",
+            )
+        except Exception:
+            pass
         return True
+
+    try:
+        report_node(
+            node_id="disk-watcher",
+            name="Disk Watcher",
+            role="Disk & Log Monitor",
+            status="ONLINE",
+            note=f"Disk {used_percent}% normal ({path})",
+        )
+    except Exception:
+        pass
+
     return False
+
 
 if __name__ == "__main__":
     check_disk()
