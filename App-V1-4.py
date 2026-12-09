@@ -3,7 +3,7 @@ import json
 import time
 import platform
 from datetime import datetime
-from flask import Flask, jsonify, render_template_string
+from flask import Flask, jsonify, render_template_string, request
 
 try:
     import psutil
@@ -12,6 +12,49 @@ except ImportError:
 
 app = Flask(__name__)
 START_TIME = time.time()
+
+NODES_REGISTRY = {
+    "arran-control-center": {
+        "name": "ARRAN CONTROL CENTER",
+        "role": "Core Hub",
+        "url": "https://arran-v14.onrender.com",
+        "status": "ONLINE",
+        "note": "Primary Control Center",
+        "last_seen": datetime.utcnow().isoformat() + "Z"
+    },
+    "ai-guardian": {
+        "name": "AI Guardian Bot",
+        "role": "AI Security & Guard",
+        "url": "",
+        "status": "STANDBY",
+        "note": "Awaiting connection",
+        "last_seen": None
+    },
+    "ai-orchestrator": {
+        "name": "AI Orchestrator",
+        "role": "AI Task & Flow Router",
+        "url": "",
+        "status": "STANDBY",
+        "note": "Awaiting connection",
+        "last_seen": None
+    },
+    "monitor-24h": {
+        "name": "System Monitor 24h",
+        "role": "CPU/RAM/Disk Watchdog",
+        "url": "",
+        "status": "STANDBY",
+        "note": "Awaiting connection",
+        "last_seen": None
+    },
+    "web-frontend": {
+        "name": "Web Dashboard",
+        "role": "Frontend / Vercel",
+        "url": "https://arun-real-system.vercel.app",
+        "status": "ONLINE",
+        "note": "Verified web front",
+        "last_seen": datetime.utcnow().isoformat() + "Z"
+    }
+}
 
 
 def load_arun_status():
@@ -27,7 +70,8 @@ def load_arun_status():
         try:
             with open(status_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                default_data.update(data)
+                if isinstance(data, dict):
+                    default_data.update(data)
         except Exception as e:
             default_data["file_warning"] = str(e)
     return default_data
@@ -42,12 +86,15 @@ def get_system_metrics():
         "timestamp": datetime.utcnow().isoformat() + "Z"
     }
     if psutil:
-        metrics["cpu_percent"] = psutil.cpu_percent(interval=0.1)
-        mem = psutil.virtual_memory()
-        metrics["ram_percent"] = mem.percent
-        metrics["ram_used_mb"] = round(mem.used / (1024 * 1024), 1)
-        disk = psutil.disk_usage("/")
-        metrics["disk_percent"] = disk.percent
+        try:
+            metrics["cpu_percent"] = psutil.cpu_percent(interval=0.1)
+            mem = psutil.virtual_memory()
+            metrics["ram_percent"] = mem.percent
+            metrics["ram_used_mb"] = round(mem.used / (1024 * 1024), 1)
+            disk = psutil.disk_usage("/")
+            metrics["disk_percent"] = disk.percent
+        except Exception as e:
+            metrics["psutil_warning"] = str(e)
     return metrics
 
 
@@ -75,7 +122,7 @@ HOME_HTML = """
             border: 1px solid #10b981;
             border-radius: 16px;
             padding: 28px;
-            max-width: 480px;
+            max-width: 500px;
             width: 100%;
             box-shadow: 0 0 25px rgba(16, 185, 129, 0.2);
         }
@@ -94,6 +141,7 @@ HOME_HTML = """
             justify-content: space-between;
             padding: 10px 0;
             border-bottom: 1px solid #1e293b;
+            gap: 12px;
         }
         .row:last-child { border-bottom: none; }
         .ok { color: #10b981; font-weight: bold; }
@@ -121,12 +169,12 @@ HOME_HTML = """
         <div class="row"><span>เจ้าของ:</span><strong>อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว</strong></div>
         <div class="row"><span>ระบบหลัก:</span><strong>{{ status.system }}</strong></div>
         <div class="row"><span>สุขภาพเซิร์ฟเวอร์:</span><span class="ok">OK</span></div>
-        <div class="row"><span>YouTube Sync:</span><span class="ok">พร้อม</span></div>
-        <div class="row"><span>LINE Notify:</span><span class="ok">พร้อม</span></div>
+        <div class="row"><span>ระบบและ AI ที่เชื่อม:</span><span class="ok">{{ nodes_count }} ระบบ</span></div>
         <div class="row"><span>สถานะรวม:</span><span class="ok">● ARUN ระบบจริง - สถานะ OK</span></div>
         <div class="links">
             <a href="/health">/health</a>
             <a href="/api/status">/api/status</a>
+            <a href="/api/nodes">/api/nodes</a>
             <a href="/admin">/admin</a>
             <a href="/admin/deep">/admin/deep</a>
         </div>
@@ -139,7 +187,7 @@ HOME_HTML = """
 @app.route("/")
 def home():
     status = load_arun_status()
-    return render_template_string(HOME_HTML, status=status)
+    return render_template_string(HOME_HTML, status=status, nodes_count=len(NODES_REGISTRY))
 
 
 @app.route("/health")
@@ -157,8 +205,42 @@ def api_status():
     return jsonify({
         "ok": True,
         "arun_status": load_arun_status(),
-        "metrics": get_system_metrics()
+        "metrics": get_system_metrics(),
+        "connected_nodes_count": len(NODES_REGISTRY)
     }), 200
+
+
+@app.route("/api/nodes", methods=["GET", "POST"])
+def api_nodes():
+    try:
+        if request.method == "POST":
+            payload = request.get_json(silent=True) or {}
+            node_id = str(payload.get("id", "")).strip()
+            if not node_id:
+                return jsonify({"ok": False, "error": "MISSING_NODE_ID"}), 400
+
+            current = NODES_REGISTRY.get(node_id, {})
+            NODES_REGISTRY[node_id] = {
+                "name": str(payload.get("name", current.get("name", node_id))),
+                "role": str(payload.get("role", current.get("role", "Connected System"))),
+                "url": str(payload.get("url", current.get("url", ""))),
+                "status": str(payload.get("status", "ONLINE")),
+                "note": str(payload.get("note", current.get("note", ""))),
+                "last_seen": datetime.utcnow().isoformat() + "Z"
+            }
+            return jsonify({
+                "ok": True,
+                "node_id": node_id,
+                "node": NODES_REGISTRY[node_id]
+            }), 200
+
+        return jsonify({
+            "ok": True,
+            "count": len(NODES_REGISTRY),
+            "nodes": NODES_REGISTRY
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": "NODES_ERROR", "detail": str(e)}), 500
 
 
 @app.route("/admin")
@@ -167,7 +249,7 @@ def admin_panel():
         "panel": "ARRAN ADMIN CONTROL",
         "owner": "อารัญ คหาปนะ @Arran34567",
         "access": "VERIFIED_OWNER",
-        "endpoints": ["/", "/health", "/api/status", "/admin", "/admin/deep"],
+        "endpoints": ["/", "/health", "/api/status", "/api/nodes", "/admin", "/admin/deep"],
         "arun_status": load_arun_status()
     }), 200
 
@@ -188,7 +270,8 @@ def admin_deep():
         "server_mode": "WSGI Production (Gunicorn)",
         "files_integrity": files_check,
         "system_metrics": get_system_metrics(),
-        "arun_status": load_arun_status()
+        "arun_status": load_arun_status(),
+        "nodes": NODES_REGISTRY
     }), 200
 
 
