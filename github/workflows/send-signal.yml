@@ -1,0 +1,45 @@
+name: Send Signal to ARRAN CONTROL CENTER
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+
+jobs:
+  ping-and-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run health_check.py and report node
+        env:
+          ARRAN_HEALTH_URL: "https://arran-v14.onrender.com/health"
+        run: |
+          python health_check.py || true
+          python -c '
+          import json, urllib.request
+          url = "https://arran-v14.onrender.com/api/nodes"
+          payload = {
+              "id": "github-actions-runner",
+              "name": "GitHub Actions Signal",
+              "role": "CI/CD Heartbeat",
+              "url": "https://github.com/Arran34567/arran-control-center",
+              "status": "ONLINE",
+              "note": "Signal sent from GitHub Actions"
+          }
+          req = urllib.request.Request(
+              url,
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+              method="POST"
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+              print("POST /api/nodes status:", resp.status)
+              print(resp.read().decode("utf-8"))
+          '
