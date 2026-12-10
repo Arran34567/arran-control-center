@@ -12,6 +12,7 @@ except ImportError:
 
 app = Flask(__name__)
 START_TIME = time.time()
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 
 NODES_REGISTRY = {
     "arran-control-center": {
@@ -56,6 +57,13 @@ NODES_REGISTRY = {
     }
 }
 
+def verify_admin():
+    token = request.headers.get("X-Admin-Token")
+
+    if not ADMIN_TOKEN:
+        return False
+
+    return token == ADMIN_TOKEN
 
 def load_arun_status():
     status_file = "ARUN_STATUS.json"
@@ -293,6 +301,12 @@ def api_nodes():
 @app.route("/admin")
 def admin():
 
+    if not verify_admin():
+        return jsonify({
+            "ok": False,
+            "error": "UNAUTHORIZED"
+        }), 401
+
     return jsonify({
         "panel": "ARRAN ADMIN",
         "owner": "อารัญ คหาปนะ",
@@ -308,15 +322,23 @@ def admin():
     })
 
 
+
 @app.route("/admin/deep")
 def admin_deep():
 
+    if not verify_admin():
+        return jsonify({
+            "ok": False,
+            "error": "UNAUTHORIZED"
+        }), 401
+
     required_files = [
-        "app.py",
+        "server.py",
         "ARUN_STATUS.json",
         "Procfile",
         "requirements.txt"
     ]
+
 
     files_check = {
         f: os.path.exists(f)
