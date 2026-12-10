@@ -13,6 +13,8 @@ except ImportError:
 app = Flask(__name__)
 START_TIME = time.time()
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
+API_KEY = os.getenv("API_KEY")
+
 
 NODES_REGISTRY = {
     "arran-control-center": {
@@ -64,6 +66,13 @@ def verify_admin():
         return False
 
     return token == ADMIN_TOKEN
+def verify_api_key():
+    api_key = request.headers.get("X-API-Key")
+
+    if not API_KEY:
+        return False
+
+    return api_key == API_KEY
 
 def load_arun_status():
     status_file = "ARUN_STATUS.json"
@@ -248,6 +257,12 @@ def api_nodes():
 
     if request.method == "POST":
 
+        if not verify_api_key():
+            return jsonify({
+                "ok": False,
+                "error": "UNAUTHORIZED"
+            }), 401
+
         payload = request.get_json(silent=True) or {}
 
         node_id = str(
@@ -296,6 +311,7 @@ def api_nodes():
         "count": len(NODES_REGISTRY),
         "nodes": NODES_REGISTRY
     })
+
 
 
 @app.route("/admin")
