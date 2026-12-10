@@ -1,17 +1,11 @@
-fastapi
-uvicorn[standard]
 
-sqlalchemy[asyncio]
-aiosqlite
-
-python-multipart
+Flask
+Flask-Cors
+gunicorn
 
 requests
-
 psutil
 
 python-dotenv
-
 loguru
-
 schedule
