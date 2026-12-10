@@ -4,6 +4,9 @@ import time
 import platform
 from datetime import datetime
 from flask import Flask, jsonify, render_template_string, request
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+
 
 try:
     import psutil
@@ -12,6 +15,14 @@ except ImportError:
 
 app = Flask(__name__)
 START_TIME = time.time()
+
+limiter = Limiter(
+    key_func=get_remote_address,
+    default_limits=["100 per hour"]
+)
+
+limiter.init_app(app)
+
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
 
@@ -66,7 +77,10 @@ def verify_admin():
         return False
 
     return token == ADMIN_TOKEN
+
+
 def verify_api_key():
+
     api_key = request.headers.get("X-API-Key")
 
     if not API_KEY:
@@ -74,7 +88,9 @@ def verify_api_key():
 
     return api_key == API_KEY
 
+
 def load_arun_status():
+
     status_file = "ARUN_STATUS.json"
 
     default_data = {
@@ -234,7 +250,9 @@ def home():
 
 
 @app.route("/health")
+@limiter.limit("30 per minute")
 def health():
+
     return jsonify({
         "ok": True,
         "service": "arran-control-center",
@@ -243,7 +261,9 @@ def health():
 
 
 @app.route("/api/status")
+@limiter.limit("20 per minute")
 def api_status():
+
     return jsonify({
         "ok": True,
         "arun_status": load_arun_status(),
@@ -253,7 +273,9 @@ def api_status():
 
 
 @app.route("/api/nodes", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
 def api_nodes():
+
 
     if request.method == "POST":
 
@@ -315,7 +337,9 @@ def api_nodes():
 
 
 @app.route("/admin")
+@limiter.limit("5 per minute")
 def admin():
+
 
     if not verify_admin():
         return jsonify({
@@ -340,7 +364,9 @@ def admin():
 
 
 @app.route("/admin/deep")
+@limiter.limit("3 per minute")
 def admin_deep():
+
 
     if not verify_admin():
         return jsonify({
@@ -368,6 +394,13 @@ def admin_deep():
         "nodes": NODES_REGISTRY
     })
 
+@app.errorhandler(429)
+def ratelimit_handler(e):
+    return jsonify({
+        "ok": False,
+        "error": "RATE_LIMIT_EXCEEDED",
+        "message": "Too many requests"
+    }), 429
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
