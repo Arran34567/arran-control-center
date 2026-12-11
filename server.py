@@ -51,6 +51,48 @@ def init_db():
 
 
 init_db()
+def get_nodes():
+
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+
+    rows = conn.execute(
+        "SELECT * FROM nodes"
+    ).fetchall()
+
+    conn.close()
+
+    return {
+        row["id"]: dict(row)
+        for row in rows
+    }
+def save_node(node_id, node_data):
+
+    conn = sqlite3.connect(DB_FILE)
+
+    conn.execute("""
+        INSERT OR REPLACE INTO nodes (
+            id,
+            name,
+            role,
+            url,
+            status,
+            note,
+            last_seen
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (
+        node_id,
+        node_data["name"],
+        node_data["role"],
+        node_data["url"],
+        node_data["status"],
+        node_data["note"],
+        node_data["last_seen"]
+    ))
+
+    conn.commit()
+    conn.close()
 
 
 
@@ -303,7 +345,6 @@ def api_status():
 @limiter.limit("10 per minute")
 def api_nodes():
 
-
     if request.method == "POST":
 
         if not verify_api_key():
@@ -350,16 +391,25 @@ def api_nodes():
             "last_seen": datetime.utcnow().isoformat() + "Z"
         }
 
+        save_node(
+            node_id,
+            NODES_REGISTRY[node_id]
+        )
+
         return jsonify({
             "ok": True,
             "node": NODES_REGISTRY[node_id]
         })
 
+    nodes = get_nodes()
+
     return jsonify({
         "ok": True,
-        "count": len(NODES_REGISTRY),
-        "nodes": NODES_REGISTRY
+        "count": len(nodes),
+        "nodes": nodes
     })
+
+
 
 
 
