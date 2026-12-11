@@ -3,6 +3,8 @@ import json
 import time
 import platform
 import sqlite3
+import secrets
+
 
 from datetime import datetime
 from flask import Flask, jsonify, render_template_string, request
@@ -51,6 +53,8 @@ def init_db():
 
 
 init_db()
+
+
 def get_nodes():
 
     conn = sqlite3.connect(DB_FILE)
@@ -66,7 +70,12 @@ def get_nodes():
         row["id"]: dict(row)
         for row in rows
     }
+
+
+
+
 def save_node(node_id, node_data):
+
 
     conn = sqlite3.connect(DB_FILE)
 
@@ -145,7 +154,16 @@ def verify_admin():
     if not ADMIN_TOKEN:
         return False
 
-    return token == ADMIN_TOKEN
+    if token is None:
+        return False
+
+    return secrets.compare_digest(
+        token,
+        ADMIN_TOKEN
+    )
+
+
+
 
 
 def verify_api_key():
@@ -155,7 +173,15 @@ def verify_api_key():
     if not API_KEY:
         return False
 
-    return api_key == API_KEY
+    if api_key is None:
+        return False
+
+    return secrets.compare_digest(
+        api_key,
+        API_KEY
+    )
+
+
 
 
 def load_arun_status():
@@ -312,10 +338,12 @@ def home():
     status = load_arun_status()
 
     return render_template_string(
-        HOME_HTML,
-        status=status,
-        nodes_count=len(NODES_REGISTRY)
-    )
+    HOME_HTML,
+    status=status,
+    nodes_count=len(get_nodes())
+)
+
+
 
 
 @app.route("/health")
@@ -337,7 +365,8 @@ def api_status():
         "ok": True,
         "arun_status": load_arun_status(),
         "metrics": get_system_metrics(),
-        "connected_nodes_count": len(NODES_REGISTRY)
+        "connected_nodes_count": len(get_nodes())
+
     })
 
 
@@ -468,7 +497,8 @@ def admin_deep():
         "diagnostic": "DEEP_SYSTEM_CHECK",
         "files_integrity": files_check,
         "metrics": get_system_metrics(),
-        "nodes": NODES_REGISTRY
+        "nodes": get_nodes()
+
     })
 
 @app.errorhandler(429)
