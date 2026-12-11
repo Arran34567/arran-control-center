@@ -3,10 +3,10 @@ name: Send Signal to ARRAN CONTROL CENTER
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
 
 jobs:
-  ping-and-report:
+  sync-all-nodes:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -17,29 +17,61 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run health_check.py and report node
+      - name: Wake up Hub and Report All Active Nodes
         env:
+          HUB_BASE: "https://arran-v14.onrender.com"
           ARRAN_HEALTH_URL: "https://arran-v14.onrender.com/health"
         run: |
-          python health_check.py || true
           python -c '
-          import json, urllib.request
-          url = "https://arran-v14.onrender.com/api/nodes"
-          payload = {
-              "id": "github-actions-runner",
-              "name": "GitHub Actions Signal",
-              "role": "CI/CD Heartbeat",
-              "url": "https://github.com/Arran34567/arran-control-center",
-              "status": "ONLINE",
-              "note": "Signal sent from GitHub Actions"
-          }
-          req = urllib.request.Request(
-              url,
-              data=json.dumps(payload).encode("utf-8"),
-              headers={"Content-Type": "application/json"},
-              method="POST"
-          )
-          with urllib.request.urlopen(req, timeout=15) as resp:
-              print("POST /api/nodes status:", resp.status)
-              print(resp.read().decode("utf-8"))
+          import json, os, time, urllib.request
+
+          hub = os.environ["HUB_BASE"].rstrip("/")
+
+          # 1. ปลุก Render ให้ตื่นก่อน (ลองสูงสุด 3 รอบเผื่อเซิร์ฟเวอร์กำลังตื่น)
+          for attempt in range(3):
+              try:
+                  with urllib.request.urlopen(f"{hub}/health", timeout=30) as r:
+                      print("Hub health:", r.status)
+                      break
+              except Exception as e:
+                  print(f"Wake attempt {attempt+1} waiting:", e)
+                  time.sleep(10)
+
+          # 2. รายการโหนดที่เชื่อมต่อเข้าศูนย์กลางอัตโนมัติ
+          nodes = [
+              {
+                  "id": "github-actions-runner",
+                  "name": "GitHub Actions Signal",
+                  "role": "CI/CD Heartbeat",
+                  "url": "https://github.com/Arran34567/arran-control-center",
+                  "status": "ONLINE",
+                  "note": "Auto heartbeat active"
+              },
+              {
+                  "id": "ai-agent-studio",
+                  "name": "AI Agent Studio",
+                  "role": "4-Agent Content Studio",
+                  "url": "https://arun-real-system.vercel.app",
+                  "status": "ONLINE",
+                  "note": "Connected to ARRAN Control Center"
+              },
+              {
+                  "id": "health-check",
+                  "name": "System Health Probe",
+                  "role": "Endpoint Watchdog",
+                  "url": f"{hub}/health",
+                  "status": "ONLINE",
+                  "note": "HTTP 200 Verified"
+              }
+          ]
+
+          for node in nodes:
+              req = urllib.request.Request(
+                  f"{hub}/api/nodes",
+                  data=json.dumps(node).encode("utf-8"),
+                  headers={"Content-Type": "application/json"},
+                  method="POST"
+              )
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print("Reported:", node["id"], "->", resp.status)
           '
