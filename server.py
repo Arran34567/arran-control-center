@@ -2,10 +2,13 @@ import os
 import json
 import time
 import platform
+import sqlite3
+
 from datetime import datetime
 from flask import Flask, jsonify, render_template_string, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+
 
 
 try:
@@ -25,6 +28,30 @@ limiter.init_app(app)
 
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
+DB_FILE = "nodes.db"
+
+
+def init_db():
+    conn = sqlite3.connect(DB_FILE)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS nodes (
+            id TEXT PRIMARY KEY,
+            name TEXT,
+            role TEXT,
+            url TEXT,
+            status TEXT,
+            note TEXT,
+            last_seen TEXT
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+init_db()
+
 
 
 NODES_REGISTRY = {
