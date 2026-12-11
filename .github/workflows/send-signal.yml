@@ -17,17 +17,20 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Wake up Hub and Report All Active Nodes
+      - name: Sync Hub, Health Check, and Nodes
         env:
           HUB_BASE: "https://arran-v14.onrender.com"
           ARRAN_HEALTH_URL: "https://arran-v14.onrender.com/health"
+          ARRAN_HUB_URL: "https://arran-v14.onrender.com"
+          ARRAN_API_KEY: "${{ secrets.ARRAN_API_KEY }}"
         run: |
           python -c '
-          import json, os, time, urllib.request
+          import json, os, subprocess, time, urllib.request
 
           hub = os.environ["HUB_BASE"].rstrip("/")
+          api_key = os.environ.get("ARRAN_API_KEY", "")
 
-          # 1. ปลุก Render ให้ตื่นก่อน (ลองสูงสุด 3 รอบเผื่อเซิร์ฟเวอร์กำลังตื่น)
+          # 1. ปลุก Render ให้ตื่นก่อน
           for attempt in range(3):
               try:
                   with urllib.request.urlopen(f"{hub}/health", timeout=30) as r:
@@ -37,7 +40,18 @@ jobs:
                   print(f"Wake attempt {attempt+1} waiting:", e)
                   time.sleep(10)
 
-          # 2. รายการโหนดที่เชื่อมต่อเข้าศูนย์กลางอัตโนมัติ
+          # 2. รันสคริปต์ตรวจสุขภาพและส่งโหนดในคลัง (ถ้ามีไฟล์อยู่จริง)
+          for script in ["health_check.py", "hub_client.py"]:
+              if os.path.exists(script):
+                  print("Running:", script)
+                  res = subprocess.run(["python", script], text=True, capture_output=True)
+                  print(script, "rc:", res.returncode)
+                  if res.stdout:
+                      print(res.stdout[-500:])
+                  if res.stderr:
+                      print(res.stderr[-500:])
+
+          # 3. รายงานโหนดหลักเข้า /api/nodes พร้อม X-API-Key
           nodes = [
               {
                   "id": "github-actions-runner",
@@ -45,7 +59,7 @@ jobs:
                   "role": "CI/CD Heartbeat",
                   "url": "https://github.com/Arran34567/arran-control-center",
                   "status": "ONLINE",
-                  "note": "Auto heartbeat active"
+                  "note": "Auto heartbeat & pipeline sync active"
               },
               {
                   "id": "ai-agent-studio",
@@ -65,13 +79,20 @@ jobs:
               }
           ]
 
+          headers = {"Content-Type": "application/json"}
+          if api_key:
+              headers["X-API-Key"] = api_key
+
           for node in nodes:
               req = urllib.request.Request(
                   f"{hub}/api/nodes",
                   data=json.dumps(node).encode("utf-8"),
-                  headers={"Content-Type": "application/json"},
+                  headers=headers,
                   method="POST"
               )
-              with urllib.request.urlopen(req, timeout=20) as resp:
-                  print("Reported:", node["id"], "->", resp.status)
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      print("Reported:", node["id"], "->", resp.status, resp.read().decode("utf-8"))
+              except Exception as e:
+                  print("Report error for", node["id"], ":", e)
           '
