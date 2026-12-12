@@ -490,22 +490,20 @@ def api_grid_command():
         return jsonify({"ok": False, "error": "Command note is required"}), 400
 
     try:
-        resp = requests.post(
-            f"{HUB_URL}/api/nodes",
-            headers={
-                "Content-Type": "application/json",
-                "X-API-Key": api_key,
-            },
-            json={
-                "id": node_id,
-                "name": PHUKET_NAMES[node_id],
-                "status": status,
-                "note": note,
-            },
-            timeout=15,
-        )
-        data = resp.json()
-        return jsonify(data), resp.status_code
+        current = NODES_REGISTRY.get(node_id, {})
+        updated = {
+            "name": PHUKET_NAMES[node_id],
+            "role": current.get("role", "Phuket Grid"),
+            "url": current.get("url", ""),
+            "status": status,
+            "note": note,
+            "last_seen": utc_now_iso()
+        }
+        NODES_REGISTRY[node_id] = updated
+        save_node(node_id, updated)
+        log_event(node_id, "GRID_COMMAND", f"status={status} note={note}")
+
+        return jsonify({"ok": True, "node": updated}), 200
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 502
 
