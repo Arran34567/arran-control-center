@@ -239,6 +239,30 @@ def make_nodes_registry():
             "status": "ONLINE",
             "note": "Electronic / Cinematic Single · FIRST LIGHT",
             "last_seen": now_iso
+        },
+        "phuket-h1": {
+            "name": "Phuket Villa Prime (H1)",
+            "role": "Phuket Grid · Villa",
+            "url": "",
+            "status": "ONLINE",
+            "note": "Guests: 4 · Power: 98% · Temp: 27°C",
+            "last_seen": now_iso
+        },
+        "phuket-h2": {
+            "name": "Kata Cliff House (H2)",
+            "role": "Phuket Grid · Cliff House",
+            "url": "",
+            "status": "ONLINE",
+            "note": "Guests: 2 · Power: 100% · Temp: 26°C",
+            "last_seen": now_iso
+        },
+        "phuket-h3": {
+            "name": "Rawai Empire Base (H3)",
+            "role": "Phuket Grid · Empire Base",
+            "url": "",
+            "status": "ONLINE",
+            "note": "Guests: 6 · Power: 95% · Temp: 28°C",
+            "last_seen": now_iso
         }
     }
 
