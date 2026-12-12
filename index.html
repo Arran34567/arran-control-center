@@ -244,7 +244,6 @@
         const statusData = await statusRes.json();
         const nodesData = await nodesRes.json();
 
-        // อัปเดตการ์ดสรุปด้านบน
         const arun = statusData.arun_status || {};
         const metrics = statusData.metrics || {};
 
@@ -257,7 +256,6 @@
         document.getElementById("sysDisk").textContent = metrics.disk_percent !== undefined ? `Disk ใช้ไป ${metrics.disk_percent}%` : "Disk: ปกติ";
         document.getElementById("uptimeVal").textContent = formatUptime(metrics.uptime_seconds);
 
-        // อัปเดตรายการโหนด
         const nodesObj = nodesData.nodes || {};
         const entries = Object.entries(nodesObj);
         const onlineTotal = entries.filter(([, n]) => n.status === "ONLINE").length;
