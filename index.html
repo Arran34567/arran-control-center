@@ -343,11 +343,12 @@
     }
 
     async function sendGridCommand(nodeId, noteText) {
+      const base = hubSelect.value;
       const islandEl = document.getElementById("islandStatus");
       if (islandEl) islandEl.textContent = `กำลังส่งคำสั่งไป ${nodeId}...`;
 
       try {
-        const res = await fetch("/api/grid-command", {
+        const res = await fetch(`${base}/api/grid-command`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
