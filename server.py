@@ -5,7 +5,6 @@ import platform
 import sqlite3
 import secrets
 import urllib.request
-import urllib.error
 
 from datetime import datetime, timezone
 from flask import Flask, jsonify, render_template_string, request
@@ -465,11 +464,17 @@ a{
 
 HUB_URL = (os.getenv("HUB_URL") or "https://arran-v14.onrender.com").rstrip("/")
 
+PHUKET_NAMES = {
+    "phuket-h1": "Phuket Villa Prime (H1)",
+    "phuket-h2": "Kata Cliff House (H2)",
+    "phuket-h3": "Rawai Empire Base (H3)",
+}
+
 
 @app.route("/api/grid-command", methods=["POST"])
 @limiter.limit("30 per minute")
 def api_grid_command():
-    api_key = (API_KEY or os.getenv("API_KEY") or "").strip()
+    api_key = (os.getenv("API_KEY") or API_KEY or "").strip()
     if not api_key:
         return jsonify({"ok": False, "error": "Server API_KEY not configured"}), 500
 
@@ -478,8 +483,7 @@ def api_grid_command():
     status = (payload.get("status") or "ONLINE").strip().upper()
     note = (payload.get("note") or "").strip()
 
-    allowed_nodes = {"phuket-h1", "phuket-h2", "phuket-h3"}
-    if node_id not in allowed_nodes:
+    if node_id not in PHUKET_NAMES:
         return jsonify({"ok": False, "error": "Invalid Phuket house node id"}), 400
 
     if not note:
@@ -494,6 +498,7 @@ def api_grid_command():
             },
             json={
                 "id": node_id,
+                "name": PHUKET_NAMES[node_id],
                 "status": status,
                 "note": note,
             },
