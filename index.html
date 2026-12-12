@@ -154,6 +154,65 @@
       margin-bottom: 16px;
       font-size: 0.88rem;
     }
+    .grid-panel {
+      background: var(--card);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 18px;
+      margin-top: 22px;
+    }
+    .grid-panel h2 {
+      font-size: 1.05rem;
+      color: var(--sky);
+      margin-bottom: 12px;
+    }
+    .island-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .island-status {
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-right: auto;
+    }
+    .houses-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .house-box {
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .house-box strong { color: var(--text); }
+    .house-box small { color: var(--muted); display: block; margin-top: 6px; font-size: 0.75rem; }
+    .events-list {
+      list-style: none;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .events-list li {
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
   </style>
 </head>
 <body>
@@ -203,6 +262,24 @@
     </div>
 
     <div class="nodes-grid" id="nodesGrid"></div>
+
+    <section class="grid-panel">
+      <h2>🏡 3 HOUSES LIVE — PHUKET GRID</h2>
+
+      <div class="island-bar">
+        <span class="island-status" id="islandStatus">Siri AI • Ready</span>
+        <button onclick="sendGridCommand('phuket-h1', 'AC 24°C · Eco Mode')">H1: แอร์ 24°C</button>
+        <button onclick="sendGridCommand('phuket-h2', 'Night Guard · Lock Active')">H2: ล็อกบ้าน</button>
+        <button onclick="sendGridCommand('phuket-h3', 'Pool & Villa Lights ON')">H3: เปิดไฟ</button>
+      </div>
+
+      <div class="houses-row" id="housesGrid"></div>
+
+      <h2 style="margin-top: 8px;">📜 Recent Events</h2>
+      <ul class="events-list" id="eventsList">
+        <li>กำลังโหลดบันทึกเหตุการณ์...</li>
+      </ul>
+    </section>
   </div>
 
   <script>
@@ -225,6 +302,70 @@
       const m = Math.floor((sec % 3600) / 60);
       const s = sec % 60;
       return `${h}ชม. ${m}น. ${s}วิ.`;
+    }
+
+    async function loadHousesAndEvents() {
+      const base = hubSelect.value;
+      try {
+        const [nodesRes, eventsRes] = await Promise.all([
+          fetch(`${base}/api/nodes`),
+          fetch(`${base}/api/events`)
+        ]);
+        const nodesData = await nodesRes.json();
+        const eventsData = await eventsRes.json();
+
+        const nodesObj = nodesData.nodes || {};
+        const houseIds = ["phuket-h1", "phuket-h2", "phuket-h3"];
+        const housesGrid = document.getElementById("housesGrid");
+        if (housesGrid) {
+          housesGrid.innerHTML = houseIds.map((hid) => {
+            const n = nodesObj[hid] || {};
+            return `
+              <div class="house-box">
+                <div><strong>${n.name || hid}</strong> — <span style="color:var(--accent)">${n.status || "ONLINE"}</span></div>
+                <div style="margin-top:4px;font-size:0.84rem;color:#cbd5e1">${n.note || "-"}</div>
+                <small>เห็นล่าสุด: ${formatThaiTime(n.last_seen)}</small>
+              </div>
+            `;
+          }).join("");
+        }
+
+        const eventsList = document.getElementById("eventsList");
+        if (eventsList) {
+          const evs = (eventsData.events || []).slice(0, 12);
+          eventsList.innerHTML = evs.length
+            ? evs.map((ev) => `<li>[${ev.node_id}] <strong>${ev.event_type}</strong>: ${ev.detail} <small style="color:var(--muted)">(${ev.created_at || ""})</small></li>`).join("")
+            : `<li>ยังไม่มีเหตุการณ์บันทึกล่าสุด</li>`;
+        }
+      } catch (_) {
+        // ปล่อยให้ errorBanner ของ refreshAll จัดการแจ้งเตือน
+      }
+    }
+
+    async function sendGridCommand(nodeId, noteText) {
+      const islandEl = document.getElementById("islandStatus");
+      if (islandEl) islandEl.textContent = `กำลังส่งคำสั่งไป ${nodeId}...`;
+
+      try {
+        const res = await fetch("/api/grid-command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: nodeId,
+            status: "ONLINE",
+            note: noteText
+          })
+        });
+        const data = await res.json();
+        if (islandEl) {
+          islandEl.textContent = data.ok
+            ? `อัปเดต ${nodeId}: ${noteText}`
+            : `ส่งไม่สำเร็จ: ${data.error || "ตรวจสอบ Route /api/grid-command"}`;
+        }
+        await loadHousesAndEvents();
+      } catch (err) {
+        if (islandEl) islandEl.textContent = `ผิดพลาด: ${err.message}`;
+      }
     }
 
     async function refreshAll() {
@@ -287,6 +428,8 @@
           `;
           grid.appendChild(card);
         });
+
+        await loadHousesAndEvents();
       } catch (err) {
         errorBanner.style.display = "block";
         errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติด CORS/Network: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งใน 10 วินาที`;
