@@ -193,6 +193,14 @@ def make_nodes_registry():
             "status": "ONLINE",
             "note": "HTTP 200 Verified",
             "last_seen": now_iso
+        },
+        "arun-echoes": {
+            "name": "ARUN ECHOES",
+            "role": "Music & Media Node",
+            "url": "https://arun-real-system.vercel.app",
+            "status": "ONLINE",
+            "note": "Electronic / Cinematic Single · FIRST LIGHT",
+            "last_seen": now_iso
         }
     }
 
