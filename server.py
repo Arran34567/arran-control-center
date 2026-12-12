@@ -5,13 +5,10 @@ import platform
 import sqlite3
 import secrets
 
-
 from datetime import datetime
 from flask import Flask, jsonify, render_template_string, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-
-
 
 try:
     import psutil
@@ -43,7 +40,6 @@ limiter = Limiter(
 
 limiter.init_app(app)
 
-
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
 DB_FILE = "nodes.db"
@@ -71,31 +67,7 @@ def init_db():
 init_db()
 
 
-
-def init_db():
-    conn = sqlite3.connect(DB_FILE)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS nodes (
-            id TEXT PRIMARY KEY,
-            name TEXT,
-            role TEXT,
-            url TEXT,
-            status TEXT,
-            note TEXT,
-            last_seen TEXT
-        )
-    """)
-
-    conn.commit()
-    conn.close()
-
-
-init_db()
-
-
 def get_nodes():
-
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
 
@@ -111,11 +83,7 @@ def get_nodes():
     }
 
 
-
-
 def save_node(node_id, node_data):
-
-
     conn = sqlite3.connect(DB_FILE)
 
     conn.execute("""
@@ -141,7 +109,6 @@ def save_node(node_id, node_data):
 
     conn.commit()
     conn.close()
-
 
 
 NODES_REGISTRY = {
@@ -187,6 +154,7 @@ NODES_REGISTRY = {
     }
 }
 
+
 def verify_admin():
     token = request.headers.get("X-Admin-Token")
 
@@ -202,11 +170,7 @@ def verify_admin():
     )
 
 
-
-
-
 def verify_api_key():
-
     api_key = request.headers.get("X-API-Key")
 
     if not API_KEY:
@@ -221,10 +185,7 @@ def verify_api_key():
     )
 
 
-
-
 def load_arun_status():
-
     status_file = "ARUN_STATUS.json"
 
     default_data = {
@@ -377,18 +338,15 @@ def home():
     status = load_arun_status()
 
     return render_template_string(
-    HOME_HTML,
-    status=status,
-    nodes_count=len(get_nodes())
-)
-
-
+        HOME_HTML,
+        status=status,
+        nodes_count=len(get_nodes())
+    )
 
 
 @app.route("/health")
 @limiter.limit("30 per minute")
 def health():
-
     return jsonify({
         "ok": True,
         "service": "arran-control-center",
@@ -399,22 +357,18 @@ def health():
 @app.route("/api/status")
 @limiter.limit("20 per minute")
 def api_status():
-
     return jsonify({
         "ok": True,
         "arun_status": load_arun_status(),
         "metrics": get_system_metrics(),
         "connected_nodes_count": len(get_nodes())
-
     })
 
 
 @app.route("/api/nodes", methods=["GET", "POST"])
 @limiter.limit("10 per minute")
 def api_nodes():
-
     if request.method == "POST":
-
         if not verify_api_key():
             return jsonify({
                 "ok": False,
@@ -478,14 +432,9 @@ def api_nodes():
     })
 
 
-
-
-
 @app.route("/admin")
 @limiter.limit("5 per minute")
 def admin():
-
-
     if not verify_admin():
         return jsonify({
             "ok": False,
@@ -507,12 +456,9 @@ def admin():
     })
 
 
-
 @app.route("/admin/deep")
 @limiter.limit("3 per minute")
 def admin_deep():
-
-
     if not verify_admin():
         return jsonify({
             "ok": False,
@@ -526,7 +472,6 @@ def admin_deep():
         "requirements.txt"
     ]
 
-
     files_check = {
         f: os.path.exists(f)
         for f in required_files
@@ -537,8 +482,8 @@ def admin_deep():
         "files_integrity": files_check,
         "metrics": get_system_metrics(),
         "nodes": get_nodes()
-
     })
+
 
 @app.errorhandler(429)
 def ratelimit_handler(e):
@@ -547,6 +492,7 @@ def ratelimit_handler(e):
         "error": "RATE_LIMIT_EXCEEDED",
         "message": "Too many requests"
     }), 429
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
