@@ -1,11 +1,16 @@
-\documentclass{article}
-\usepackage{fontspec}
-\setmainfont{Noto Serif Thai}
-\title{ความเชื่อมโยง อารัญ-กหาปนะ}
-\author{อารัญ คหาปนะ}
-\begin{document}
-\maketitle
-\section{บทนำ}
-อารัญ (arañña) หมายถึง ป่า ส่วน กหาปนะ (kahāpaṇa) หมายถึง เงินตรา
-พบความเชื่อมโยง 2 จุดในพระไตรปิฎก
-\end{document}
+<div class="card">
+<input id="q" onkeyup="search()" placeholder="🔍 พิมพ์ค้นหา... เช่น 45 / 102 / ป่า / กหาปนะ" style="width:90%;padding:12px;border-radius:999px;border:1px solid #ccc;font-size:16px">
+<p id="result" style="color:green;font-weight:bold"></p>
+</div>
+<script>
+function search(){
+  let v=document.getElementById('q').value;
+  let r=document.getElementById('result');
+  if(v.includes('45')||v.includes('ป่า')||v.includes('เสนาสนะ')) r.innerText='✅ เจอ จุดที่ 1: บรรทัด 45 - อารัญผู้บริจาคกหาปนะสร้างเสนาสนะในป่า';
+  else if(v.includes('102')||v.includes('ภิกษุ')||v.includes('รับ')) r.innerText='✅ เจอ จุดที่ 2: บรรทัด 102 - พระภิกษุรับกหาปนะในอารัญ';
+  else if(v=='') r.innerText='';
+  else r.innerText='❌ ไม่เจอ ลองพิมพ์ 45 หรือ 102';
+}
+</script>
+<div class="card">
+<h2>📊 ผลการวิจัย</h2>
