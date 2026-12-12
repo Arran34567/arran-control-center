@@ -4,6 +4,8 @@ import time
 import platform
 import sqlite3
 import secrets
+import urllib.request
+import urllib.error
 
 from datetime import datetime
 from flask import Flask, jsonify, render_template_string, request
@@ -60,11 +62,47 @@ def init_db():
         )
     """)
 
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            node_id TEXT,
+            event_type TEXT,
+            detail TEXT,
+            created_at TEXT
+        )
+    """)
+
     conn.commit()
     conn.close()
 
 
 init_db()
+
+
+def log_event(node_id, event_type, detail):
+    conn = sqlite3.connect(DB_FILE)
+    conn.execute("""
+        INSERT INTO events (node_id, event_type, detail, created_at)
+        VALUES (?, ?, ?, ?)
+    """, (
+        node_id,
+        event_type,
+        detail,
+        datetime.utcnow().isoformat() + "Z"
+    ))
+    conn.commit()
+    conn.close()
+
+
+def get_recent_events(limit=50):
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT * FROM events ORDER BY id DESC LIMIT ?",
+        (limit,)
+    ).fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
 
 
 def get_nodes():
@@ -386,6 +424,7 @@ a{
 <a href="/health">/health</a>
 <a href="/api/status">/api/status</a>
 <a href="/api/nodes">/api/nodes</a>
+<a href="/api/events">/api/events</a>
 <a href="/admin">/admin</a>
 <a href="/admin/deep">/admin/deep</a>
 
@@ -481,6 +520,12 @@ def api_nodes():
             NODES_REGISTRY[node_id]
         )
 
+        log_event(
+            node_id,
+            "HEARTBEAT_UPDATE",
+            f"status={NODES_REGISTRY[node_id]['status']} note={NODES_REGISTRY[node_id]['note']}"
+        )
+
         return jsonify({
             "ok": True,
             "node": NODES_REGISTRY[node_id]
@@ -492,6 +537,82 @@ def api_nodes():
         "ok": True,
         "count": len(nodes),
         "nodes": nodes
+    })
+
+
+@app.route("/api/nodes/check", methods=["POST"])
+@limiter.limit("10 per minute")
+def check_nodes_health():
+    if not verify_api_key():
+        return jsonify({
+            "ok": False,
+            "error": "UNAUTHORIZED"
+        }), 401
+
+    nodes = get_nodes()
+    results = {}
+
+    for node_id, node in nodes.items():
+        url = (node.get("url") or "").strip()
+        if not url.startswith(("http://", "https://")):
+            results[node_id] = {
+                "status": node.get("status", "ONLINE"),
+                "checked": False,
+                "reason": "NO_HTTP_URL"
+            }
+            continue
+
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "ARRAN-Control-Center/1.4"}
+            )
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                code = resp.getcode()
+                is_ok = 200 <= code < 400
+                new_status = "ONLINE" if is_ok else "OFFLINE"
+                now_iso = datetime.utcnow().isoformat() + "Z"
+                updated = {
+                    **node,
+                    "status": new_status,
+                    "note": f"HTTP {code} verified",
+                    "last_seen": now_iso if is_ok else node.get("last_seen")
+                }
+                save_node(node_id, updated)
+                if not is_ok:
+                    log_event(node_id, "HEALTH_CHECK_FAIL", f"HTTP {code} at {url}")
+                results[node_id] = {
+                    "status": new_status,
+                    "checked": True,
+                    "http_status": code
+                }
+        except Exception as e:
+            updated = {
+                **node,
+                "status": "OFFLINE",
+                "note": f"Check error: {str(e)[:80]}"
+            }
+            save_node(node_id, updated)
+            log_event(node_id, "HEALTH_CHECK_ERROR", f"{url} -> {str(e)[:120]}")
+            results[node_id] = {
+                "status": "OFFLINE",
+                "checked": True,
+                "error": str(e)[:120]
+            }
+
+    return jsonify({
+        "ok": True,
+        "checked_count": len(results),
+        "results": results
+    })
+
+
+@app.route("/api/events")
+@limiter.limit("30 per minute")
+def api_events():
+    return jsonify({
+        "ok": True,
+        "events": get_recent_events(50)
     })
 
 
@@ -513,6 +634,8 @@ def admin():
             "/health",
             "/api/status",
             "/api/nodes",
+            "/api/nodes/check",
+            "/api/events",
             "/admin",
             "/admin/deep"
         ]
