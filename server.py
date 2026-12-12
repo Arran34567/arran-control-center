@@ -82,6 +82,19 @@ def init_db():
 
 init_db()
 
+def prune_old_events():
+    try:
+        conn = sqlite3.connect(DB_FILE)
+        # ลบ Event เก่าเกิน 7 วัน + เก็บไว้แค่ 200 รายการล่าสุด กัน DB บวม
+        conn.execute("DELETE FROM events WHERE created_at < datetime('now', '-7 days')")
+        conn.execute("DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 200)")
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+prune_old_events()
+
 
 def log_event(node_id, event_type, detail):
     conn = sqlite3.connect(DB_FILE)
