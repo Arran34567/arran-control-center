@@ -16,6 +16,20 @@ a{background:#111;color:white;padding:10px 20px;border-radius:999px;text-decorat
 <h1>Aran Kahapa Research v12</h1>
 <p>ความเชื่อมโยง อารัญ-กหาปนะ ในคัมภีร์พุทธศาสนา</p>
 <div class="card">
+<input id="q" onkeyup="search()" placeholder="🔍 พิมพ์ค้นหา... เช่น 45 / 102 / ป่า / กหาปนะ" style="width:90%;padding:12px;border-radius:999px;border:1px solid #ccc;font-size:16px">
+<p id="result" style="color:green;font-weight:bold"></p>
+</div>
+<script>
+function search(){
+  let v=document.getElementById('q').value;
+  let r=document.getElementById('result');
+  if(v.includes('45')||v.includes('ป่า')||v.includes('เสนาสนะ')) r.innerText='✅ เจอ จุดที่ 1: บรรทัด 45 - อารัญผู้บริจาคกหาปนะสร้างเสนาสนะในป่า';
+  else if(v.includes('102')||v.includes('ภิกษุ')||v.includes('รับ')) r.innerText='✅ เจอ จุดที่ 2: บรรทัด 102 - พระภิกษุรับกหาปนะในอารัญ';
+  else if(v=='') r.innerText='';
+  else r.innerText='❌ ไม่เจอ ลองพิมพ์ 45 หรือ 102';
+}
+</script>
+<div class="card">
 <h2>📊 ผลการวิจัย</h2>
 <p><b>พบความเชื่อมโยงทั้งหมด 2 จุด</b></p>
 <p>จุดที่ 1: บรรทัดที่ 45<br>อารัญผู้บริจาคกหาปนะสร้างเสนาสนะในป่า</p>
@@ -28,6 +42,6 @@ a{background:#111;color:white;padding:10px 20px;border-radius:999px;text-decorat
 <a href="presentation.tex">สไลด์</a>
 <a href="thesis_v11.py">โค้ด Python</a>
 </div>
-<p>Arran Control Center - v13</p>
+<p>Arran Control Center - v14</p>
 </body>
 </html>
