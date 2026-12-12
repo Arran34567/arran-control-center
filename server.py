@@ -7,10 +7,11 @@ import secrets
 import urllib.request
 import urllib.error
 
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Flask, jsonify, render_template_string, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+import requests
 
 try:
     import psutil
@@ -45,6 +46,10 @@ limiter.init_app(app)
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
 DB_FILE = "nodes.db"
+
+
+def utc_now_iso():
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def init_db():
@@ -88,7 +93,7 @@ def log_event(node_id, event_type, detail):
         node_id,
         event_type,
         detail,
-        datetime.utcnow().isoformat() + "Z"
+        utc_now_iso()
     ))
     conn.commit()
     conn.close()
@@ -150,7 +155,7 @@ def save_node(node_id, node_data):
 
 
 def make_nodes_registry():
-    now_iso = datetime.utcnow().isoformat() + "Z"
+    now_iso = utc_now_iso()
     return {
         "arran-control-center": {
             "name": "ARRAN CONTROL CENTER",
@@ -342,7 +347,7 @@ def get_system_metrics():
         "uptime_seconds": uptime_sec,
         "platform": platform.system(),
         "python_version": platform.python_version(),
-        "timestamp": datetime.utcnow().isoformat() + "Z"
+        "timestamp": utc_now_iso()
     }
 
     if psutil:
@@ -458,6 +463,47 @@ a{
 </html>
 """
 
+HUB_URL = (os.getenv("HUB_URL") or "https://arran-v14.onrender.com").rstrip("/")
+
+
+@app.route("/api/grid-command", methods=["POST"])
+@limiter.limit("30 per minute")
+def api_grid_command():
+    api_key = (API_KEY or os.getenv("API_KEY") or "").strip()
+    if not api_key:
+        return jsonify({"ok": False, "error": "Server API_KEY not configured"}), 500
+
+    payload = request.get_json(silent=True) or {}
+    node_id = (payload.get("id") or "").strip()
+    status = (payload.get("status") or "ONLINE").strip().upper()
+    note = (payload.get("note") or "").strip()
+
+    allowed_nodes = {"phuket-h1", "phuket-h2", "phuket-h3"}
+    if node_id not in allowed_nodes:
+        return jsonify({"ok": False, "error": "Invalid Phuket house node id"}), 400
+
+    if not note:
+        return jsonify({"ok": False, "error": "Command note is required"}), 400
+
+    try:
+        resp = requests.post(
+            f"{HUB_URL}/api/nodes",
+            headers={
+                "Content-Type": "application/json",
+                "X-API-Key": api_key,
+            },
+            json={
+                "id": node_id,
+                "status": status,
+                "note": note,
+            },
+            timeout=15,
+        )
+        data = resp.json()
+        return jsonify(data), resp.status_code
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 502
+
 
 @app.route("/")
 def home():
@@ -536,7 +582,7 @@ def api_nodes():
                 "note",
                 current.get("note", "")
             ),
-            "last_seen": datetime.utcnow().isoformat() + "Z"
+            "last_seen": utc_now_iso()
         }
 
         save_node(
@@ -595,7 +641,7 @@ def check_nodes_health():
                 code = resp.getcode()
                 is_ok = 200 <= code < 400
                 new_status = "ONLINE" if is_ok else "OFFLINE"
-                now_iso = datetime.utcnow().isoformat() + "Z"
+                now_iso = utc_now_iso()
                 updated = {
                     **node,
                     "status": new_status,
