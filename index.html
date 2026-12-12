@@ -1,27 +1,303 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ARRAN VERIFIED - อารัญ คหาปนะ</title>
-<style>
-body{margin:0;font-family:sans-serif;background:#0a0a0a;color:#fff;text-align:center;padding:20px}
-.card{max-width:520px;margin:20px auto;background:#111;border:2px solid #FFD700;border-radius:20px;padding:24px}
-.radar{width:120px;height:120px;border-radius:50%;border:3px solid #FFD700;margin:15px auto;display:flex;align-items:center;justify-content:center;font-size:48px}
-h1{color:#FFD700}
-.code{background:#000;border:1px dashed #FFD700;padding:12px;border-radius:10px;margin:15px 0;font-size:18px}
-.ok{color:#00FF88;font-weight:bold;font-size:20px}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARRAN CONTROL CENTER | Live Ecosystem</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #111827;
+      --card-border: #1f2937;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --sky: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #0f172a 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    header {
+      background: var(--card);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 18px;
+      padding: 22px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .title-box h1 {
+      font-size: 1.35rem;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pulse {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      animation: blink 1.6s infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #04130d;
+      font-weight: 700;
+      border: none;
+    }
+    button:hover { opacity: 0.92; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
+    .stat-value { font-size: 1.45rem; font-weight: 700; color: var(--text); }
+    .stat-value.ok { color: var(--accent); }
+    .stat-sub { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 8px 0 12px;
+    }
+    .section-head h2 { font-size: 1.05rem; color: var(--sky); }
+    .last-update { font-size: 0.8rem; color: var(--muted); }
+
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .node-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 16px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .node-card:hover { transform: translateY(-2px); border-color: #334155; }
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .node-name { font-weight: 700; font-size: 1rem; }
+    .node-id { font-size: 0.75rem; color: var(--muted); font-family: monospace; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .badge.ONLINE { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(16,185,129,0.4); }
+    .badge.STANDBY { background: rgba(245,158,11,0.14); color: var(--warn); border: 1px solid rgba(245,158,11,0.4); }
+    .badge.OFFLINE { background: rgba(239,68,68,0.14); color: var(--danger); border: 1px solid rgba(239,68,68,0.4); }
+    .node-role { font-size: 0.84rem; color: var(--sky); margin-bottom: 6px; }
+    .node-note { font-size: 0.84rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; }
+    .node-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      border-top: 1px solid #1e293b;
+      padding-top: 8px;
+    }
+    .node-foot a { color: var(--sky); text-decoration: none; }
+    .node-foot a:hover { text-decoration: underline; }
+    .error-banner {
+      display: none;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+  </style>
 </head>
 <body>
-<div class="card">
-<div class="radar">🛰️</div>
-<h1>✅ VERIFIED</h1>
-<p class="ok">● ระบบทำงานปกติ</p>
-<h2>อารัญ คหาปนะ</h2>
-<p>ARRAN CONTROL CENTER<br>พี่น้องไม่ทิ้งกัน<br>เจ้าของ: อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว</p>
-<div class="code">verify = s9t0u1v<br>Owner: อารัญ คหาปนะ</div>
-<p>✅ สุขภาพเซิร์ฟเวอร์: OK<br>✅ YouTube Sync: พร้อม<br>✅ LINE Notify: พร้อม</p>
-</div>
+  <div class="container">
+    <header>
+      <div class="title-box">
+        <h1><span class="pulse"></span> ARRAN CONTROL CENTER</h1>
+        <div class="subtitle">เจ้าของสิทธิ์: <strong>อารัญ คหาปนะ (@Arran34567)</strong> • ระบบศูนย์กลางอัตโนมัติ</div>
+      </div>
+      <div class="controls">
+        <select id="hubSelect" title="เลือกเซิร์ฟเวอร์หลัก">
+          <option value="https://arran-v14.onrender.com">Hub: arran-v14.onrender.com</option>
+          <option value="https://arran-control-center.onrender.com">Hub: arran-control-center.onrender.com</option>
+        </select>
+        <button class="primary" onclick="refreshAll()">รีเฟรชทันที</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">สถานะศูนย์กลาง</div>
+        <div class="stat-value ok" id="hubStatus">กำลังเชื่อมต่อ...</div>
+        <div class="stat-sub" id="hubVersion">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">โหนดที่ออนไลน์</div>
+        <div class="stat-value ok" id="onlineCount">0 / 0</div>
+        <div class="stat-sub">ซิงก์อัตโนมัติทุก 5 นาที</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ทรัพยากรเซิร์ฟเวอร์</div>
+        <div class="stat-value" id="sysRes">-</div>
+        <div class="stat-sub" id="sysDisk">Disk: -</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Uptime</div>
+        <div class="stat-value" id="uptimeVal">-</div>
+        <div class="stat-sub">Python Runtime</div>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2>📡 เครือข่ายโหนดทั้งหมด (Live Nodes Registry)</h2>
+      <span class="last-update" id="lastSyncText">อัปเดตล่าสุด: -</span>
+    </div>
+
+    <div class="nodes-grid" id="nodesGrid"></div>
+  </div>
+
+  <script>
+    const hubSelect = document.getElementById("hubSelect");
+    const errorBanner = document.getElementById("errorBanner");
+
+    function formatThaiTime(isoStr) {
+      if (!isoStr) return "ยังไม่เคยรายงาน";
+      try {
+        const d = new Date(isoStr);
+        return d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " น.";
+      } catch {
+        return isoStr;
+      }
+    }
+
+    function formatUptime(sec) {
+      if (typeof sec !== "number") return "-";
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return `${h}ชม. ${m}น. ${s}วิ.`;
+    }
+
+    async function refreshAll() {
+      const base = hubSelect.value;
+      errorBanner.style.display = "none";
+
+      try {
+        const [statusRes, nodesRes] = await Promise.all([
+          fetch(`${base}/api/status`),
+          fetch(`${base}/api/nodes`)
+        ]);
+
+        if (!statusRes.ok || !nodesRes.ok) {
+          throw new Error(`HTTP ${statusRes.status} / ${nodesRes.status}`);
+        }
+
+        const statusData = await statusRes.json();
+        const nodesData = await nodesRes.json();
+
+        // อัปเดตการ์ดสรุปด้านบน
+        const arun = statusData.arun_status || {};
+        const metrics = statusData.metrics || {};
+
+        document.getElementById("hubStatus").textContent = arun.status || "ONLINE";
+        document.getElementById("hubVersion").textContent = `${arun.system || "ARUN ระบบจริง"} (${arun.version || "v1.4"})`;
+
+        const cpu = metrics.cpu_percent !== undefined ? `${metrics.cpu_percent}%` : "-";
+        const ram = metrics.ram_percent !== undefined ? `${metrics.ram_percent}%` : "-";
+        document.getElementById("sysRes").textContent = `CPU ${cpu} • RAM ${ram}`;
+        document.getElementById("sysDisk").textContent = metrics.disk_percent !== undefined ? `Disk ใช้ไป ${metrics.disk_percent}%` : "Disk: ปกติ";
+        document.getElementById("uptimeVal").textContent = formatUptime(metrics.uptime_seconds);
+
+        // อัปเดตรายการโหนด
+        const nodesObj = nodesData.nodes || {};
+        const entries = Object.entries(nodesObj);
+        const onlineTotal = entries.filter(([, n]) => n.status === "ONLINE").length;
+
+        document.getElementById("onlineCount").textContent = `${onlineTotal} / ${entries.length} ONLINE`;
+        document.getElementById("lastSyncText").textContent = `อัปเดตล่าสุด: ${new Date().toLocaleTimeString("th-TH")} น.`;
+
+        const grid = document.getElementById("nodesGrid");
+        grid.innerHTML = "";
+
+        entries.sort((a, b) => a[0].localeCompare(b[0])).forEach(([id, node]) => {
+          const st = (node.status || "STANDBY").toUpperCase();
+          const card = document.createElement("div");
+          card.className = "node-card";
+          card.innerHTML = `
+            <div class="node-top">
+              <div>
+                <div class="node-name">${node.name || id}</div>
+                <div class="node-id">${id}</div>
+              </div>
+              <span class="badge ${st}">${st}</span>
+            </div>
+            <div class="node-role">${node.role || "Connected Node"}</div>
+            <div class="node-note">${node.note || "-"}</div>
+            <div class="node-foot">
+              <span>เห็นล่าสุด: ${formatThaiTime(node.last_seen)}</span>
+              ${node.url ? `<a href="${node.url}" target="_blank" rel="noopener">เปิดลิงก์ ↗</a>` : `<span>Internal</span>`}
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      } catch (err) {
+        errorBanner.style.display = "block";
+        errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติด CORS/Network: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งใน 10 วินาที`;
+      }
+    }
+
+    hubSelect.addEventListener("change", refreshAll);
+    refreshAll();
+    setInterval(refreshAll, 15000);
+  </script>
 </body>
 </html>
