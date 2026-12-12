@@ -21,6 +21,21 @@ except ImportError:
 app = Flask(__name__)
 START_TIME = time.time()
 
+try:
+    from flask_cors import CORS
+    CORS(app)
+except ImportError:
+    pass
+
+
+@app.after_request
+def add_cors_headers(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-API-Key, X-Admin-Token"
+    return response
+
+
 limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["100 per hour"]
@@ -31,6 +46,29 @@ limiter.init_app(app)
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
 DB_FILE = "nodes.db"
+
+
+def init_db():
+    conn = sqlite3.connect(DB_FILE)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS nodes (
+            id TEXT PRIMARY KEY,
+            name TEXT,
+            role TEXT,
+            url TEXT,
+            status TEXT,
+            note TEXT,
+            last_seen TEXT
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+init_db()
+
 
 
 def init_db():
