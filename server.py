@@ -43,6 +43,7 @@ limiter = Limiter(
 
 limiter.init_app(app)
 
+
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
 DB_FILE = "nodes.db"
