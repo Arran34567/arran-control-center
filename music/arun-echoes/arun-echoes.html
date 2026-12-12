@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARUN ECHOES SERIES</title>
+  <style>
+    body {
+      background: #090d16;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 24px;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: auto;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      color: #34d399;
+    }
+    .meta {
+      color: #94a3b8;
+      margin-bottom: 18px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    .tabs button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .tabs button.active {
+      background: #10b981;
+      color: #052e16;
+      border-color: #10b981;
+      font-weight: 700;
+    }
+    pre {
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 18px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.7;
+      font-family: inherit;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>ARUN ECHOES SERIES</h1>
+    <div class="meta">โดย อารัญ คหาปนะ • 3 Tracks Live Archive</div>
+
+    <div class="tabs">
+      <button class="active" onclick="loadTrack('Song-Arun-Echoes.txt', this)">
+        Track 0: Arun Echoes
+      </button>
+      <button onclick="loadTrack('Song-Fak-Tha-Dawn.txt', this)">
+        Track 1: Fak Tha Dawn
+      </button>
+      <button onclick="loadTrack('Song-Uttaradit-Light.txt', this)">
+        Track 2: Uttaradit Light
+      </button>
+    </div>
+
+    <pre id="lyrics-box">กำลังโหลดเนื้อเพลง...</pre>
+  </div>
+
+  <script>
+    async function loadTrack(filename, btn) {
+      if (btn) {
+        document.querySelectorAll(".tabs button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+
+      const box = document.getElementById("lyrics-box");
+      box.textContent = `กำลังโหลด ${filename}...`;
+
+      try {
+        const res = await fetch(`./${encodeURIComponent(filename)}`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        box.textContent = await res.text();
+      } catch (err) {
+        box.textContent = `ไม่สามารถโหลด ${filename} ได้ (${err.message})`;
+      }
+    }
+
+    // โหลดแทร็กแรกอัตโนมัติเมื่อเปิดหน้า
+    loadTrack("Song-Arun-Echoes.txt");
+  </script>
+</body>
+</html>
