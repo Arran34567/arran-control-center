@@ -519,15 +519,19 @@
           grid.appendChild(card);
         });
 
-        await Promise.all([loadHousesAndEvents(), loadYoutubeMetrics()]);
+        await loadHousesAndEvents();
       } catch (err) {
         errorBanner.style.display = "block";
         errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติด CORS/Network: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งใน 10 วินาที`;
       }
     }
 
-    hubSelect.addEventListener("change", refreshAll);
+    hubSelect.addEventListener("change", () => {
+      refreshAll();
+      loadYoutubeMetrics();
+    });
     refreshAll();
+    loadYoutubeMetrics();
     setInterval(refreshAll, 15000);
   </script>
 </body>
