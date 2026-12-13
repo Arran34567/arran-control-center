@@ -31,7 +31,7 @@ except ImportError:
 def add_cors_headers(response):
     response.headers["Access-Control-Allow-Origin"] = "*"
     response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-API-Key, X-Admin-Token"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-API-Key, X-Admin-Key, X-Admin-Token"
     return response
 
 
@@ -82,16 +82,17 @@ def init_db():
 
 init_db()
 
+
 def prune_old_events():
     try:
         conn = sqlite3.connect(DB_FILE)
-        # ลบ Event เก่าเกิน 7 วัน + เก็บไว้แค่ 200 รายการล่าสุด กัน DB บวม
         conn.execute("DELETE FROM events WHERE created_at < datetime('now', '-7 days')")
         conn.execute("DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 200)")
         conn.commit()
         conn.close()
     except Exception:
         pass
+
 
 prune_old_events()
 
@@ -487,9 +488,18 @@ PHUKET_NAMES = {
 @app.route("/api/grid-command", methods=["POST"])
 @limiter.limit("30 per minute")
 def api_grid_command():
-    api_key = (os.getenv("API_KEY") or API_KEY or "").strip()
-    if not api_key:
+    expected_key = (os.getenv("API_KEY") or API_KEY or "").strip()
+    if not expected_key:
         return jsonify({"ok": False, "error": "Server API_KEY not configured"}), 500
+
+    provided_key = (
+        request.headers.get("X-API-Key")
+        or request.headers.get("X-Admin-Key")
+        or ""
+    ).strip()
+
+    if not provided_key or not secrets.compare_digest(provided_key, expected_key):
+        return jsonify({"ok": False, "error": "UNAUTHORIZED"}), 401
 
     payload = request.get_json(silent=True) or {}
     node_id = (payload.get("id") or "").strip()
