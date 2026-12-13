@@ -1,29 +1,15 @@
-![Owner](https://shields.io)
-![Device](https://shields.io)
-![Status](https://shields.io)
+# ARRAN CONTROL CENTER
 
-> 👑 **SOLE OWNER LOCKED - อารัญ คหาปนะ @Arran34567 - สิทธิ์ขาดหนึ่งเดียว 100% - ห้ามผู้ใดแอบอ้าง**
+👑 **SOLE OWNER LOCKED - อารัญ คหาปนะ @Arran34567 - สิทธิ์ขาดหนึ่งเดียว 100% - ห้ามผู้ใดแอบอ้าง**
 
----
+ระบบศูนย์กลางตรวจสอบสถานะเครือข่าย (14 Nodes), สั่งการ Phuket Grid (`phuket-h1`, `phuket-h2`, `phuket-h3`), บันทึกเหตุการณ์ (`events`) และเชื่อมโยงบริการในระบบของ **อารัญ คหาปนะ**
 
-# Arran Control Center
-ระบบตรวจสุขภาพ + ซิงก์ YouTube + แจ้งเตือน LINE โดย อารัญ คหาปนะ
+## สถาปัตยกรรมหลักปัจจุบัน
+- **Backend Hub:** `server.py` (Flask + SQLite `nodes.db` + Rate Limiter + CORS)
+- **Frontend Dashboard:** `index.html` (Live Nodes Registry, Phuket Grid Command, Recent Events)
+- **Production Deployment:** Render (`arran-v14.onrender.com` / `arran-control-center.onrender.com`) & Vercel (`arun-real-system.vercel.app`)
 
-## ไฟล์ตัวใหม่ล่าสุด
-**ตัวจริงตอนนี้คือ `App-V1-4.py` ครับ**
-ตัวเก่า `app.py` เก็บไว้เฉยๆ ไม่ต้องใช้แล้วครับ
-
-## วิธีรัน ตัวใหม่ v1.4
+## วิธีติดตั้งและรันในเครื่อง
 ```bash
 pip install -r requirements.txt
-python App-V1-4.py
-```
-
-### System Status
-```json
-{
-  "owner": "อารัญ คหาปนะ",
-  "status": "OK",
-  "system": "ARUN ระบบจริง"
-}
-```
+python server.py
