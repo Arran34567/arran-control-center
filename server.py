@@ -17,6 +17,11 @@ try:
 except ImportError:
     psutil = None
 
+try:
+    from line_notify import send_line as _raw_send_line
+except Exception:
+    _raw_send_line = None
+
 app = Flask(__name__)
 START_TIME = time.time()
 
@@ -45,6 +50,15 @@ limiter.init_app(app)
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 API_KEY = os.getenv("API_KEY")
 DB_FILE = "nodes.db"
+
+
+def notify_line_safe(message):
+    if not _raw_send_line:
+        return
+    try:
+        _raw_send_line(message)
+    except Exception:
+        pass
 
 
 def utc_now_iso():
@@ -512,6 +526,9 @@ def api_grid_command():
         NODES_REGISTRY[node_id] = updated
         save_node(node_id, updated)
         log_event(node_id, "GRID_COMMAND", f"status={status} note={note}")
+        notify_line_safe(
+            f"[ARRAN GRID] {PHUKET_NAMES[node_id]} | สถานะ: {status} | คำสั่ง: {note}"
+        )
 
         return jsonify({"ok": True, "node": updated}), 200
     except Exception as exc:
@@ -664,6 +681,9 @@ def check_nodes_health():
                 save_node(node_id, updated)
                 if not is_ok:
                     log_event(node_id, "HEALTH_CHECK_FAIL", f"HTTP {code} at {url}")
+                    notify_line_safe(
+                        f"[ARRAN ALERT] {node.get('name', node_id)} ({node_id}) ตอบกลับ HTTP {code}"
+                    )
                 results[node_id] = {
                     "status": new_status,
                     "checked": True,
@@ -677,6 +697,9 @@ def check_nodes_health():
             }
             save_node(node_id, updated)
             log_event(node_id, "HEALTH_CHECK_ERROR", f"{url} -> {str(e)[:120]}")
+            notify_line_safe(
+                f"[ARRAN ALERT] {node.get('name', node_id)} ({node_id}) ออฟไลน์/ผิดพลาด: {str(e)[:80]}"
+            )
             results[node_id] = {
                 "status": "OFFLINE",
                 "checked": True,
