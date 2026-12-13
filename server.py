@@ -488,19 +488,6 @@ PHUKET_NAMES = {
 @app.route("/api/grid-command", methods=["POST"])
 @limiter.limit("30 per minute")
 def api_grid_command():
-    expected_key = (os.getenv("API_KEY") or API_KEY or "").strip()
-    if not expected_key:
-        return jsonify({"ok": False, "error": "Server API_KEY not configured"}), 500
-
-    provided_key = (
-        request.headers.get("X-API-Key")
-        or request.headers.get("X-Admin-Key")
-        or ""
-    ).strip()
-
-    if not provided_key or not secrets.compare_digest(provided_key, expected_key):
-        return jsonify({"ok": False, "error": "UNAUTHORIZED"}), 401
-
     payload = request.get_json(silent=True) or {}
     node_id = (payload.get("id") or "").strip()
     status = (payload.get("status") or "ONLINE").strip().upper()
@@ -520,7 +507,7 @@ def api_grid_command():
             "url": current.get("url", ""),
             "status": status,
             "note": note,
-            "last_seen": utc_now_iso()
+            "last_seen": utc_now_iso(),
         }
         NODES_REGISTRY[node_id] = updated
         save_node(node_id, updated)
