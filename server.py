@@ -22,6 +22,11 @@ try:
 except Exception:
     _raw_send_line = None
 
+try:
+    from youtube_sync import sync_youtube as _raw_sync_youtube
+except Exception:
+    _raw_sync_youtube = None
+
 app = Flask(__name__)
 START_TIME = time.time()
 
@@ -481,6 +486,7 @@ a{
 <a href="/api/status">/api/status</a>
 <a href="/api/nodes">/api/nodes</a>
 <a href="/api/events">/api/events</a>
+<a href="/api/youtube">/api/youtube</a>
 <a href="/admin">/admin</a>
 <a href="/admin/deep">/admin/deep</a>
 
@@ -565,6 +571,38 @@ def api_status():
         "metrics": get_system_metrics(),
         "connected_nodes_count": len(get_nodes())
     })
+
+
+@app.route("/api/youtube", methods=["GET", "POST"])
+@limiter.limit("5 per minute")
+def api_youtube():
+    if not _raw_sync_youtube:
+        return jsonify({
+            "ok": False,
+            "error": "YOUTUBE_SYNC_UNAVAILABLE"
+        }), 503
+
+    try:
+        data = _raw_sync_youtube()
+        has_metrics = any(
+            int(data.get(k, 0) or 0) > 0
+            for k in ("subs", "views", "videos")
+        )
+        if has_metrics:
+            log_event(
+                "youtube-sync",
+                "YOUTUBE_SYNC",
+                f"subs={data.get('subs', 0)} views={data.get('views', 0)} videos={data.get('videos', 0)}"
+            )
+        return jsonify({
+            "ok": True,
+            "youtube": data
+        }), 200
+    except Exception as exc:
+        return jsonify({
+            "ok": False,
+            "error": str(exc)
+        }), 502
 
 
 @app.route("/api/nodes", methods=["GET", "POST"])
@@ -739,6 +777,7 @@ def admin():
             "/",
             "/health",
             "/api/status",
+            "/api/youtube",
             "/api/nodes",
             "/api/nodes/check",
             "/api/events",
