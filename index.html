@@ -166,6 +166,29 @@
       color: var(--sky);
       margin-bottom: 12px;
     }
+    .yt-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .yt-head h2 { margin-bottom: 0; }
+    .yt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+    }
+    .yt-box {
+      background: #0b1220;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .yt-label { font-size: 0.8rem; color: var(--muted); }
+    .yt-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
     .island-bar {
       display: flex;
       flex-wrap: wrap;
@@ -256,6 +279,30 @@
       </div>
     </div>
 
+    <section class="grid-panel" id="youtube-card" style="margin-top:0;margin-bottom:20px;">
+      <div class="yt-head">
+        <div>
+          <h2>📺 YouTube Channel Metrics</h2>
+          <div id="yt-status-text" style="font-size:0.8rem;color:var(--muted);margin-top:4px;">กำลังโหลดข้อมูลจาก /api/youtube...</div>
+        </div>
+        <button id="yt-refresh-btn" type="button" onclick="loadYoutubeMetrics()">รีเฟรชยอด YouTube</button>
+      </div>
+      <div class="yt-grid">
+        <div class="yt-box">
+          <div class="yt-label">ผู้ติดตาม (Subs)</div>
+          <div class="yt-val" id="yt-subs" style="color:var(--accent);">0</div>
+        </div>
+        <div class="yt-box">
+          <div class="yt-label">ยอดวิว (Views)</div>
+          <div class="yt-val" id="yt-views" style="color:var(--sky);">0</div>
+        </div>
+        <div class="yt-box">
+          <div class="yt-label">วิดีโอ (Videos)</div>
+          <div class="yt-val" id="yt-videos" style="color:var(--warn);">0</div>
+        </div>
+      </div>
+    </section>
+
     <div class="section-head">
       <h2>📡 เครือข่ายโหนดทั้งหมด (Live Nodes Registry)</h2>
       <span class="last-update" id="lastSyncText">อัปเดตล่าสุด: -</span>
@@ -302,6 +349,48 @@
       const m = Math.floor((sec % 3600) / 60);
       const s = sec % 60;
       return `${h}ชม. ${m}น. ${s}วิ.`;
+    }
+
+    async function loadYoutubeMetrics() {
+      const subsEl = document.getElementById("yt-subs");
+      const viewsEl = document.getElementById("yt-views");
+      const videosEl = document.getElementById("yt-videos");
+      const statusEl = document.getElementById("yt-status-text");
+      const btnEl = document.getElementById("yt-refresh-btn");
+
+      if (!subsEl || !viewsEl || !videosEl || !statusEl) return;
+
+      const base = String(hubSelect.value || "").replace(/\/+$/, "");
+      if (btnEl) btnEl.disabled = true;
+      statusEl.textContent = "กำลังซิงก์ข้อมูล YouTube...";
+
+      try {
+        const res = await fetch(`${base}/api/youtube`, { cache: "no-store" });
+        const data = await res.json();
+
+        if (!res.ok || !data || data.ok === false) {
+          statusEl.textContent = `ยังดึงข้อมูลไม่ได้ (${data && data.error ? data.error : res.status})`;
+          return;
+        }
+
+        const yt = data.youtube || {};
+        const subsNum = Number(yt.subs || 0);
+        const viewsNum = Number(yt.views || 0);
+        const videosNum = Number(yt.videos || 0);
+
+        subsEl.textContent = subsNum.toLocaleString();
+        viewsEl.textContent = viewsNum.toLocaleString();
+        videosEl.textContent = videosNum.toLocaleString();
+
+        const allZero = subsNum === 0 && viewsNum === 0 && videosNum === 0;
+        statusEl.textContent = allZero
+          ? `เชื่อมต่อ /api/youtube แล้ว (${new Date().toLocaleTimeString("th-TH")} น.) • ขณะนี้ยอดเป็น 0`
+          : `อัปเดตยอด YouTube ล่าสุดเมื่อ ${new Date().toLocaleTimeString("th-TH")} น.`;
+      } catch (_) {
+        statusEl.textContent = "เชื่อมต่อ /api/youtube ไม่สำเร็จ";
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
     }
 
     async function loadHousesAndEvents() {
@@ -430,7 +519,7 @@
           grid.appendChild(card);
         });
 
-        await loadHousesAndEvents();
+        await Promise.all([loadHousesAndEvents(), loadYoutubeMetrics()]);
       } catch (err) {
         errorBanner.style.display = "block";
         errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติด CORS/Network: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งใน 10 วินาที`;
