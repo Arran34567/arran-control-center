@@ -72,6 +72,7 @@
       border: none;
     }
     button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .stats-grid {
       display: grid;
@@ -250,7 +251,7 @@
           <option value="https://arran-v14.onrender.com">Hub: arran-v14.onrender.com</option>
           <option value="https://arran-control-center.onrender.com">Hub: arran-control-center.onrender.com</option>
         </select>
-        <button class="primary" onclick="refreshAll()">รีเฟรชทันที</button>
+        <button id="refreshNowBtn" class="primary" type="button" onclick="refreshAll()">รีเฟรชทันที</button>
       </div>
     </header>
 
@@ -315,9 +316,9 @@
 
       <div class="island-bar">
         <span class="island-status" id="islandStatus">Siri AI • Ready</span>
-        <button onclick="sendGridCommand('phuket-h1', 'AC 24°C · Eco Mode')">H1: แอร์ 24°C</button>
-        <button onclick="sendGridCommand('phuket-h2', 'Night Guard · Lock Active')">H2: ล็อกบ้าน</button>
-        <button onclick="sendGridCommand('phuket-h3', 'Pool & Villa Lights ON')">H3: เปิดไฟ</button>
+        <button type="button" onclick="sendGridCommand('phuket-h1', 'AC 24°C · Eco Mode')">H1: แอร์ 24°C</button>
+        <button type="button" onclick="sendGridCommand('phuket-h2', 'Night Guard · Lock Active')">H2: ล็อกบ้าน</button>
+        <button type="button" onclick="sendGridCommand('phuket-h3', 'Pool & Villa Lights ON')">H3: เปิดไฟ</button>
       </div>
 
       <div class="houses-row" id="housesGrid"></div>
@@ -332,22 +333,59 @@
   <script>
     const hubSelect = document.getElementById("hubSelect");
     const errorBanner = document.getElementById("errorBanner");
+    const REQUEST_TIMEOUT_MS = 10000;
+    let isRefreshing = false;
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(rawUrl) {
+      if (!rawUrl) return "";
+      try {
+        const parsed = new URL(String(rawUrl));
+        return (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : "";
+      } catch {
+        return "";
+      }
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          throw new Error(`หมดเวลาเชื่อมต่อ (${Math.round(timeoutMs / 1000)} วินาที)`);
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
 
     function formatThaiTime(isoStr) {
       if (!isoStr) return "ยังไม่เคยรายงาน";
       try {
         const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return escapeHtml(isoStr);
         return d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " น.";
       } catch {
-        return isoStr;
+        return escapeHtml(isoStr);
       }
     }
 
     function formatUptime(sec) {
-      if (typeof sec !== "number") return "-";
+      if (typeof sec !== "number" || Number.isNaN(sec)) return "-";
       const h = Math.floor(sec / 3600);
       const m = Math.floor((sec % 3600) / 60);
-      const s = sec % 60;
+      const s = Math.floor(sec % 60);
       return `${h}ชม. ${m}น. ${s}วิ.`;
     }
 
@@ -365,11 +403,11 @@
       statusEl.textContent = "กำลังซิงก์ข้อมูล YouTube...";
 
       try {
-        const res = await fetch(`${base}/api/youtube`, { cache: "no-store" });
+        const res = await fetchWithTimeout(`${base}/api/youtube`, { cache: "no-store" }, REQUEST_TIMEOUT_MS);
         const data = await res.json();
 
         if (!res.ok || !data || data.ok === false) {
-          statusEl.textContent = `ยังดึงข้อมูลไม่ได้ (${data && data.error ? data.error : res.status})`;
+          statusEl.textContent = `ยังดึงข้อมูลไม่ได้ (${data && data.error ? data.error : `HTTP ${res.status}`})`;
           return;
         }
 
@@ -386,58 +424,58 @@
         statusEl.textContent = allZero
           ? `เชื่อมต่อ /api/youtube แล้ว (${new Date().toLocaleTimeString("th-TH")} น.) • ขณะนี้ยอดเป็น 0`
           : `อัปเดตยอด YouTube ล่าสุดเมื่อ ${new Date().toLocaleTimeString("th-TH")} น.`;
-      } catch (_) {
-        statusEl.textContent = "เชื่อมต่อ /api/youtube ไม่สำเร็จ";
+      } catch (err) {
+        statusEl.textContent = err && err.message ? `YouTube: ${err.message}` : "เชื่อมต่อ /api/youtube ไม่สำเร็จ";
       } finally {
         if (btnEl) btnEl.disabled = false;
       }
     }
 
     async function loadHousesAndEvents() {
-      const base = hubSelect.value;
-      try {
-        const [nodesRes, eventsRes] = await Promise.all([
-          fetch(`${base}/api/nodes`),
-          fetch(`${base}/api/events`)
-        ]);
-        const nodesData = await nodesRes.json();
-        const eventsData = await eventsRes.json();
+      const base = String(hubSelect.value || "").replace(/\/+$/, "");
+      const [nodesRes, eventsRes] = await Promise.all([
+        fetchWithTimeout(`${base}/api/nodes`, { cache: "no-store" }, REQUEST_TIMEOUT_MS),
+        fetchWithTimeout(`${base}/api/events`, { cache: "no-store" }, REQUEST_TIMEOUT_MS)
+      ]);
+      if (!nodesRes.ok || !eventsRes.ok) {
+        throw new Error(`HTTP ${nodesRes.status} / ${eventsRes.status}`);
+      }
 
-        const nodesObj = nodesData.nodes || {};
-        const houseIds = ["phuket-h1", "phuket-h2", "phuket-h3"];
-        const housesGrid = document.getElementById("housesGrid");
-        if (housesGrid) {
-          housesGrid.innerHTML = houseIds.map((hid) => {
-            const n = nodesObj[hid] || {};
-            return `
-              <div class="house-box">
-                <div><strong>${n.name || hid}</strong> — <span style="color:var(--accent)">${n.status || "ONLINE"}</span></div>
-                <div style="margin-top:4px;font-size:0.84rem;color:#cbd5e1">${n.note || "-"}</div>
-                <small>เห็นล่าสุด: ${formatThaiTime(n.last_seen)}</small>
-              </div>
-            `;
-          }).join("");
-        }
+      const nodesData = await nodesRes.json();
+      const eventsData = await eventsRes.json();
 
-        const eventsList = document.getElementById("eventsList");
-        if (eventsList) {
-          const evs = (eventsData.events || []).slice(0, 12);
-          eventsList.innerHTML = evs.length
-            ? evs.map((ev) => `<li>[${ev.node_id}] <strong>${ev.event_type}</strong>: ${ev.detail} <small style="color:var(--muted)">(${ev.created_at || ""})</small></li>`).join("")
-            : `<li>ยังไม่มีเหตุการณ์บันทึกล่าสุด</li>`;
-        }
-      } catch (_) {
-        // ปล่อยให้ errorBanner ของ refreshAll จัดการแจ้งเตือน
+      const nodesObj = nodesData.nodes || {};
+      const houseIds = ["phuket-h1", "phuket-h2", "phuket-h3"];
+      const housesGrid = document.getElementById("housesGrid");
+      if (housesGrid) {
+        housesGrid.innerHTML = houseIds.map((hid) => {
+          const n = nodesObj[hid] || {};
+          return `
+            <div class="house-box">
+              <div><strong>${escapeHtml(n.name || hid)}</strong> — <span style="color:var(--accent)">${escapeHtml(n.status || "ONLINE")}</span></div>
+              <div style="margin-top:4px;font-size:0.84rem;color:#cbd5e1">${escapeHtml(n.note || "-")}</div>
+              <small>เห็นล่าสุด: ${formatThaiTime(n.last_seen)}</small>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const eventsList = document.getElementById("eventsList");
+      if (eventsList) {
+        const evs = (eventsData.events || []).slice(0, 12);
+        eventsList.innerHTML = evs.length
+          ? evs.map((ev) => `<li>[${escapeHtml(ev.node_id)}] <strong>${escapeHtml(ev.event_type)}</strong>: ${escapeHtml(ev.detail)} <small style="color:var(--muted)">(${escapeHtml(ev.created_at || "")})</small></li>`).join("")
+          : `<li>ยังไม่มีเหตุการณ์บันทึกล่าสุด</li>`;
       }
     }
 
     async function sendGridCommand(nodeId, noteText) {
-      const base = hubSelect.value;
+      const base = String(hubSelect.value || "").replace(/\/+$/, "");
       const islandEl = document.getElementById("islandStatus");
       if (islandEl) islandEl.textContent = `กำลังส่งคำสั่งไป ${nodeId}...`;
 
       try {
-        const res = await fetch(`${base}/api/grid-command`, {
+        const res = await fetchWithTimeout(`${base}/api/grid-command`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -445,7 +483,7 @@
             status: "ONLINE",
             note: noteText
           })
-        });
+        }, REQUEST_TIMEOUT_MS);
         const data = await res.json();
         if (islandEl) {
           islandEl.textContent = data.ok
@@ -459,13 +497,18 @@
     }
 
     async function refreshAll() {
-      const base = hubSelect.value;
+      if (isRefreshing) return;
+      isRefreshing = true;
+
+      const base = String(hubSelect.value || "").replace(/\/+$/, "");
+      const refreshBtn = document.getElementById("refreshNowBtn");
+      if (refreshBtn) refreshBtn.disabled = true;
       errorBanner.style.display = "none";
 
       try {
         const [statusRes, nodesRes] = await Promise.all([
-          fetch(`${base}/api/status`),
-          fetch(`${base}/api/nodes`)
+          fetchWithTimeout(`${base}/api/status`, { cache: "no-store" }, REQUEST_TIMEOUT_MS),
+          fetchWithTimeout(`${base}/api/nodes`, { cache: "no-store" }, REQUEST_TIMEOUT_MS)
         ]);
 
         if (!statusRes.ok || !nodesRes.ok) {
@@ -499,21 +542,23 @@
 
         entries.sort((a, b) => a[0].localeCompare(b[0])).forEach(([id, node]) => {
           const st = (node.status || "STANDBY").toUpperCase();
+          const safeClass = ["ONLINE", "STANDBY", "OFFLINE"].includes(st) ? st : "STANDBY";
+          const link = safeUrl(node.url);
           const card = document.createElement("div");
           card.className = "node-card";
           card.innerHTML = `
             <div class="node-top">
               <div>
-                <div class="node-name">${node.name || id}</div>
-                <div class="node-id">${id}</div>
+                <div class="node-name">${escapeHtml(node.name || id)}</div>
+                <div class="node-id">${escapeHtml(id)}</div>
               </div>
-              <span class="badge ${st}">${st}</span>
+              <span class="badge ${safeClass}">${escapeHtml(st)}</span>
             </div>
-            <div class="node-role">${node.role || "Connected Node"}</div>
-            <div class="node-note">${node.note || "-"}</div>
+            <div class="node-role">${escapeHtml(node.role || "Connected Node")}</div>
+            <div class="node-note">${escapeHtml(node.note || "-")}</div>
             <div class="node-foot">
               <span>เห็นล่าสุด: ${formatThaiTime(node.last_seen)}</span>
-              ${node.url ? `<a href="${node.url}" target="_blank" rel="noopener">เปิดลิงก์ ↗</a>` : `<span>Internal</span>`}
+              ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ ↗</a>` : `<span>Internal</span>`}
             </div>
           `;
           grid.appendChild(card);
@@ -522,7 +567,10 @@
         await loadHousesAndEvents();
       } catch (err) {
         errorBanner.style.display = "block";
-        errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติด CORS/Network: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งใน 10 วินาที`;
+        errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติดปัญหาการเชื่อมต่อ: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งครับ`;
+      } finally {
+        isRefreshing = false;
+        if (refreshBtn) refreshBtn.disabled = false;
       }
     }
 
