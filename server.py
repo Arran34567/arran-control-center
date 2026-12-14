@@ -4,6 +4,7 @@ import time
 import platform
 import sqlite3
 import secrets
+import urllib.parse
 import urllib.request
 
 from datetime import datetime, timezone
@@ -110,6 +111,7 @@ def prune_old_events(keep_limit: int = 200):
                 (int(keep_limit),),
             )
             conn.commit()
+            conn.execute("VACUUM")
     except Exception:
         pass
 
@@ -362,6 +364,39 @@ def get_system_metrics():
     return metrics
 
 
+def _fetch_youtube_stats():
+    if _raw_sync_youtube:
+        raw = _raw_sync_youtube()
+        if isinstance(raw, dict):
+            nested = raw.get("youtube") if isinstance(raw.get("youtube"), dict) else raw
+            subs = int(nested.get("subs", nested.get("subscriberCount", 0)) or 0)
+            views = int(nested.get("views", nested.get("viewCount", 0)) or 0)
+            videos = int(nested.get("videos", nested.get("videoCount", 0)) or 0)
+            return subs, views, videos
+
+    yt_key = (os.getenv("YOUTUBE_API_KEY") or "").strip()
+    ch_id = (os.getenv("YOUTUBE_CHANNEL_ID") or "").strip()
+    if not yt_key or not ch_id:
+        raise RuntimeError("Missing YOUTUBE_API_KEY or YOUTUBE_CHANNEL_ID")
+
+    api_url = (
+        "https://www.googleapis.com/youtube/v3/channels"
+        f"?part=statistics&id={urllib.parse.quote(ch_id)}&key={urllib.parse.quote(yt_key)}"
+    )
+    with urllib.request.urlopen(api_url, timeout=8) as resp:
+        payload = json.loads(resp.read().decode())
+
+    items = payload.get("items") or []
+    if not items:
+        raise RuntimeError(f"Channel not found: {ch_id}")
+
+    stats = items[0].get("statistics") or {}
+    subs = int(stats.get("subscriberCount", 0) or 0)
+    views = int(stats.get("viewCount", 0) or 0)
+    videos = int(stats.get("videoCount", 0) or 0)
+    return subs, views, videos
+
+
 HOME_HTML = """
 <!DOCTYPE html>
 <html lang="th">
@@ -475,7 +510,7 @@ def home():
 
 
 @app.route("/health")
-@limiter.limit("30 per minute")
+@limiter.exempt
 def health():
     return jsonify({
         "ok": True,
@@ -485,7 +520,7 @@ def health():
 
 
 @app.route("/api/status")
-@limiter.limit("20 per minute")
+@limiter.exempt
 def api_status():
     return jsonify({
         "ok": True,
@@ -496,39 +531,40 @@ def api_status():
 
 
 @app.route("/api/youtube", methods=["GET", "POST"])
-@limiter.limit("5 per minute")
+@limiter.exempt
 def api_youtube():
-    if not _raw_sync_youtube:
-        return jsonify({
-            "ok": False,
-            "error": "YOUTUBE_SYNC_UNAVAILABLE"
-        }), 503
-
     try:
-        data = _raw_sync_youtube()
-        has_metrics = any(
-            int(data.get(k, 0) or 0) > 0
-            for k in ("subs", "views", "videos")
-        )
-        if has_metrics:
+        subs, views, videos = _fetch_youtube_stats()
+        if any(v > 0 for v in (subs, views, videos)):
             log_event(
                 "youtube-sync",
                 "YOUTUBE_SYNC",
-                f"subs={data.get('subs', 0)} views={data.get('views', 0)} videos={data.get('videos', 0)}"
+                f"subs={subs} views={views} videos={videos}"
             )
         return jsonify({
             "ok": True,
-            "youtube": data
+            "youtube": {
+                "subs": subs,
+                "views": views,
+                "videos": videos
+            },
+            "subscribers": subs,
+            "views": views,
+            "videos": videos
         }), 200
     except Exception as exc:
         return jsonify({
             "ok": False,
-            "error": str(exc)
+            "error": str(exc),
+            "youtube": {"subs": 0, "views": 0, "videos": 0},
+            "subscribers": 0,
+            "views": 0,
+            "videos": 0
         }), 502
 
 
 @app.route("/api/nodes", methods=["GET", "POST"])
-@limiter.limit("10 per minute")
+@limiter.exempt
 def api_nodes():
     if request.method == "POST":
         if not verify_api_key():
@@ -553,7 +589,7 @@ def api_nodes():
         new_name = str(payload.get("name") or prev_node.get("name") or node_id).strip()
         new_role = str(payload.get("role") or prev_node.get("role") or "Connected System").strip()
         new_url = str(payload.get("url") if payload.get("url") is not None else prev_node.get("url", "")).strip()
-        new_note = str(payload.get("note") if payload.get("note") is not None else prev_node.get("note", "")).strip()
+        new_note = str(payload.get("note") if payload.get("note") is settled else (payload.get("note") if payload.get("note") is not None else prev_node.get("note", ""))).strip()
 
         updated = {
             "name": new_name,
@@ -665,7 +701,7 @@ def check_nodes_health():
 
 
 @app.route("/api/events")
-@limiter.limit("30 per minute")
+@limiter.exempt
 def api_events():
     return jsonify({
         "ok": True,
