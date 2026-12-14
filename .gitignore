@@ -1,10 +1,29 @@
+# Environment & Secrets
 .env
+.env.*
+!.env.example
+
+# Databases & SQLite temp files
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs & Runtime status
 *.log
+*.tmp
+*.bak
 health_status.json
 backup_status.json
-health_history.db
+
+# Backups & Cloudflared
 backups/
-__pycache__/
 .cloudflared/
+
+# Python cache & Virtual environments
+__pycache__/
+*.py[cod]
 .venv/
 venv/
