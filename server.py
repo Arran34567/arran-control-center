@@ -10,7 +10,6 @@ from datetime import datetime, timezone
 from flask import Flask, jsonify, render_template_string, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-import requests
 
 try:
     import psutil
@@ -49,12 +48,17 @@ limiter = Limiter(
     key_func=get_remote_address,
     default_limits=["100 per hour"]
 )
-
 limiter.init_app(app)
 
-ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
-API_KEY = os.getenv("API_KEY")
-DB_FILE = "nodes.db"
+ADMIN_TOKEN = (os.getenv("ADMIN_TOKEN") or "").strip()
+API_KEY = (os.getenv("API_KEY") or "").strip()
+DB_FILE = (os.getenv("NODES_DB_PATH") or "nodes.db").strip() or "nodes.db"
+
+
+def _connect_db():
+    conn = sqlite3.connect(DB_FILE, timeout=10)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def notify_line_safe(message):
@@ -71,119 +75,101 @@ def utc_now_iso():
 
 
 def init_db():
-    conn = sqlite3.connect(DB_FILE)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS nodes (
-            id TEXT PRIMARY KEY,
-            name TEXT,
-            role TEXT,
-            url TEXT,
-            status TEXT,
-            note TEXT,
-            last_seen TEXT
-        )
-    """)
-
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            node_id TEXT,
-            event_type TEXT,
-            detail TEXT,
-            created_at TEXT
-        )
-    """)
-
-    conn.commit()
-    conn.close()
-
-
-init_db()
-
-
-def prune_old_events():
-    try:
-        conn = sqlite3.connect(DB_FILE)
-        conn.execute("DELETE FROM events WHERE created_at < datetime('now', '-7 days')")
-        conn.execute("DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT 200)")
+    with _connect_db() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS nodes (
+                id TEXT PRIMARY KEY,
+                name TEXT,
+                role TEXT,
+                url TEXT,
+                status TEXT,
+                note TEXT,
+                last_seen TEXT
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                node_id TEXT,
+                event_type TEXT,
+                detail TEXT,
+                created_at TEXT
+            )
+        """)
         conn.commit()
-        conn.close()
+
+
+def prune_old_events(keep_limit: int = 200):
+    try:
+        with _connect_db() as conn:
+            conn.execute(
+                "DELETE FROM events WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')"
+            )
+            conn.execute(
+                "DELETE FROM events WHERE id NOT IN (SELECT id FROM events ORDER BY id DESC LIMIT ?)",
+                (int(keep_limit),),
+            )
+            conn.commit()
     except Exception:
         pass
 
 
-prune_old_events()
-
-
 def log_event(node_id, event_type, detail):
-    conn = sqlite3.connect(DB_FILE)
-    conn.execute("""
-        INSERT INTO events (node_id, event_type, detail, created_at)
-        VALUES (?, ?, ?, ?)
-    """, (
-        node_id,
-        event_type,
-        detail,
-        utc_now_iso()
-    ))
-    conn.commit()
-    conn.close()
+    with _connect_db() as conn:
+        conn.execute("""
+            INSERT INTO events (node_id, event_type, detail, created_at)
+            VALUES (?, ?, ?, ?)
+        """, (
+            node_id,
+            event_type,
+            detail,
+            utc_now_iso()
+        ))
+        conn.commit()
 
 
 def get_recent_events(limit=50):
-    conn = sqlite3.connect(DB_FILE)
-    conn.row_factory = sqlite3.Row
-    rows = conn.execute(
-        "SELECT * FROM events ORDER BY id DESC LIMIT ?",
-        (limit,)
-    ).fetchall()
-    conn.close()
-    return [dict(row) for row in rows]
+    with _connect_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM events ORDER BY id DESC LIMIT ?",
+            (limit,)
+        ).fetchall()
+        return [dict(row) for row in rows]
 
 
 def get_nodes():
-    conn = sqlite3.connect(DB_FILE)
-    conn.row_factory = sqlite3.Row
-
-    rows = conn.execute(
-        "SELECT * FROM nodes"
-    ).fetchall()
-
-    conn.close()
-
-    return {
-        row["id"]: dict(row)
-        for row in rows
-    }
+    with _connect_db() as conn:
+        rows = conn.execute("SELECT * FROM nodes").fetchall()
+        return {row["id"]: dict(row) for row in rows}
 
 
 def save_node(node_id, node_data):
-    conn = sqlite3.connect(DB_FILE)
+    with _connect_db() as conn:
+        conn.execute("""
+            INSERT OR REPLACE INTO nodes (
+                id,
+                name,
+                role,
+                url,
+                status,
+                note,
+                last_seen
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            node_id,
+            node_data["name"],
+            node_data["role"],
+            node_data["url"],
+            node_data["status"],
+            node_data["note"],
+            node_data["last_seen"]
+        ))
+        conn.commit()
 
-    conn.execute("""
-        INSERT OR REPLACE INTO nodes (
-            id,
-            name,
-            role,
-            url,
-            status,
-            note,
-            last_seen
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (
-        node_id,
-        node_data["name"],
-        node_data["role"],
-        node_data["url"],
-        node_data["status"],
-        node_data["note"],
-        node_data["last_seen"]
-    ))
 
-    conn.commit()
-    conn.close()
+init_db()
+prune_old_events()
 
 
 def make_nodes_registry():
@@ -318,38 +304,21 @@ sync_default_nodes()
 
 
 def verify_admin():
-    token = request.headers.get("X-Admin-Token")
-
-    if not ADMIN_TOKEN:
+    token = (request.headers.get("X-Admin-Token") or "").strip()
+    if not ADMIN_TOKEN or not token:
         return False
-
-    if token is None:
-        return False
-
-    return secrets.compare_digest(
-        token,
-        ADMIN_TOKEN
-    )
+    return secrets.compare_digest(token, ADMIN_TOKEN)
 
 
 def verify_api_key():
-    api_key = request.headers.get("X-API-Key")
-
-    if not API_KEY:
+    api_key = (request.headers.get("X-API-Key") or "").strip()
+    if not API_KEY or not api_key:
         return False
-
-    if api_key is None:
-        return False
-
-    return secrets.compare_digest(
-        api_key,
-        API_KEY
-    )
+    return secrets.compare_digest(api_key, API_KEY)
 
 
 def load_arun_status():
     status_file = "ARUN_STATUS.json"
-
     default_data = {
         "owner": "อารัญ คหาปนะ",
         "handle": "@Arran34567",
@@ -362,10 +331,8 @@ def load_arun_status():
         try:
             with open(status_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
-
             if isinstance(data, dict):
                 default_data.update(data)
-
         except Exception as e:
             default_data["file_warning"] = str(e)
 
@@ -374,7 +341,6 @@ def load_arun_status():
 
 def get_system_metrics():
     uptime_sec = int(time.time() - START_TIME)
-
     metrics = {
         "uptime_seconds": uptime_sec,
         "platform": platform.system(),
@@ -385,16 +351,11 @@ def get_system_metrics():
     if psutil:
         try:
             metrics["cpu_percent"] = psutil.cpu_percent(interval=0.1)
-
             mem = psutil.virtual_memory()
             metrics["ram_percent"] = mem.percent
-            metrics["ram_used_mb"] = round(
-                mem.used / (1024 * 1024), 1
-            )
-
+            metrics["ram_used_mb"] = round(mem.used / (1024 * 1024), 1)
             disk = psutil.disk_usage("/")
             metrics["disk_percent"] = disk.percent
-
         except Exception as e:
             metrics["psutil_warning"] = str(e)
 
@@ -408,7 +369,6 @@ HOME_HTML = """
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ARRAN CONTROL CENTER</title>
-
 <style>
 body{
     background:#0b0f19;
@@ -420,7 +380,6 @@ body{
     min-height:100vh;
     margin:0;
 }
-
 .card{
     background:#131c31;
     border:1px solid #10b981;
@@ -429,59 +388,25 @@ body{
     max-width:600px;
     width:95%;
 }
-
-h1{
-    color:#10b981;
-}
-
+h1{ color:#10b981; }
 .row{
     display:flex;
     justify-content:space-between;
     padding:10px 0;
     border-bottom:1px solid #334155;
 }
-
-.ok{
-    color:#22c55e;
-    font-weight:bold;
-}
-
-a{
-    color:#38bdf8;
-    display:inline-block;
-    margin:4px;
-}
+.ok{ color:#22c55e; font-weight:bold; }
+a{ color:#38bdf8; display:inline-block; margin:4px; }
 </style>
-
 </head>
 <body>
-
 <div class="card">
-
 <h1>🟢 ARRAN CONTROL CENTER</h1>
-
-<div class="row">
-<span>เจ้าของ</span>
-<strong>{{ status.owner }}</strong>
-</div>
-
-<div class="row">
-<span>ระบบหลัก</span>
-<strong>{{ status.system }}</strong>
-</div>
-
-<div class="row">
-<span>สถานะ</span>
-<span class="ok">ONLINE</span>
-</div>
-
-<div class="row">
-<span>Nodes</span>
-<span class="ok">{{ nodes_count }}</span>
-</div>
-
+<div class="row"><span>เจ้าของ</span><strong>{{ status.owner }}</strong></div>
+<div class="row"><span>ระบบหลัก</span><strong>{{ status.system }}</strong></div>
+<div class="row"><span>สถานะ</span><span class="ok">ONLINE</span></div>
+<div class="row"><span>Nodes</span><span class="ok">{{ nodes_count }}</span></div>
 <br>
-
 <a href="/health">/health</a>
 <a href="/api/status">/api/status</a>
 <a href="/api/nodes">/api/nodes</a>
@@ -489,9 +414,7 @@ a{
 <a href="/api/youtube">/api/youtube</a>
 <a href="/admin">/admin</a>
 <a href="/admin/deep">/admin/deep</a>
-
 </div>
-
 </body>
 </html>
 """
@@ -544,7 +467,6 @@ def api_grid_command():
 @app.route("/")
 def home():
     status = load_arun_status()
-
     return render_template_string(
         HOME_HTML,
         status=status,
@@ -616,61 +538,52 @@ def api_nodes():
             }), 401
 
         payload = request.get_json(silent=True) or {}
-
-        node_id = str(
-            payload.get("id", "")
-        ).strip()
-
+        node_id = str(payload.get("id", "")).strip()
         if not node_id:
             return jsonify({
                 "ok": False,
                 "error": "MISSING_NODE_ID"
             }), 400
 
-        current = NODES_REGISTRY.get(node_id, {})
+        current_db = get_nodes()
+        prev_node = current_db.get(node_id) or NODES_REGISTRY.get(node_id) or {}
+        prev_status = str(prev_node.get("status") or "").upper()
 
-        NODES_REGISTRY[node_id] = {
-            "name": payload.get(
-                "name",
-                current.get("name", node_id)
-            ),
-            "role": payload.get(
-                "role",
-                current.get("role", "Connected System")
-            ),
-            "url": payload.get(
-                "url",
-                current.get("url", "")
-            ),
-            "status": payload.get(
-                "status",
-                "ONLINE"
-            ),
-            "note": payload.get(
-                "note",
-                current.get("note", "")
-            ),
+        new_status = str(payload.get("status") or "ONLINE").strip().upper()
+        new_name = str(payload.get("name") or prev_node.get("name") or node_id).strip()
+        new_role = str(payload.get("role") or prev_node.get("role") or "Connected System").strip()
+        new_url = str(payload.get("url") if payload.get("url") is not None else prev_node.get("url", "")).strip()
+        new_note = str(payload.get("note") if payload.get("note") is not None else prev_node.get("note", "")).strip()
+
+        updated = {
+            "name": new_name,
+            "role": new_role,
+            "url": new_url,
+            "status": new_status,
+            "note": new_note,
             "last_seen": utc_now_iso()
         }
 
-        save_node(
-            node_id,
-            NODES_REGISTRY[node_id]
-        )
+        NODES_REGISTRY[node_id] = updated
+        save_node(node_id, updated)
 
         log_event(
             node_id,
             "HEARTBEAT_UPDATE",
-            f"status={NODES_REGISTRY[node_id]['status']} note={NODES_REGISTRY[node_id]['note']}"
+            f"status={new_status} note={new_note}"
         )
+
+        if new_status in ("ALERT", "OFFLINE") and prev_status != new_status:
+            notify_line_safe(
+                f"[ARRAN ALERT] {new_name} ({node_id}) สถานะ {new_status}: {new_note}"
+            )
 
         return jsonify({
             "ok": True,
-            "node": NODES_REGISTRY[node_id]
+            "node": updated
         })
 
     nodes = get_nodes()
-
     return jsonify({
         "ok": True,
         "count": len(nodes),
