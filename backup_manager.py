@@ -2,14 +2,26 @@
 # ระบบ Backup อัตโนมัติ + ลบของเก่า
 
 import os
-import shutil
 import zipfile
 from datetime import datetime, timedelta
 from hub_client import report_node
 
-SOURCE = os.getenv("BACKUP_SOURCE", ".")
-DEST = os.getenv("BACKUP_DEST", "./backups")
-KEEP_DAYS = int(os.getenv("BACKUP_KEEP_DAYS", "7"))
+
+def _get_keep_days() -> int:
+    raw = os.getenv("BACKUP_KEEP_DAYS", "7").strip()
+    try:
+        days = int(raw)
+        return days if days >= 1 else 7
+    except ValueError:
+        return 7
+
+
+SOURCE = os.getenv("BACKUP_SOURCE", ".").strip() or "."
+DEST = os.getenv("BACKUP_DEST", "./backups").strip() or "./backups"
+KEEP_DAYS = _get_keep_days()
+
+SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "node_modules", "backups"}
+SKIP_EXTENSIONS = (".log", ".db", ".sqlite", ".sqlite3")
 
 
 def _notify_hub(status: str, note: str) -> None:
@@ -21,34 +33,43 @@ def _notify_hub(status: str, note: str) -> None:
             status=status,
             note=note,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"แจ้งเตือนเข้าศูนย์กลางไม่สำเร็จ: {exc}")
 
 
-def run_backup():
+def _should_skip_dir(dirname: str) -> bool:
+    return dirname in SKIP_DIRS
+
+
+def run_backup() -> str:
     try:
         os.makedirs(DEST, exist_ok=True)
         now = datetime.now().strftime("%Y%m%d_%H%M%S")
         zip_path = os.path.join(DEST, f"backup_{now}.zip")
+        dest_abs = os.path.abspath(DEST)
 
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
             for root, dirs, files in os.walk(SOURCE):
-                if "backups" in root or "__pycache__" in root:
+                dirs[:] = [d for d in dirs if not _should_skip_dir(d)]
+                if os.path.abspath(root).startswith(dest_abs):
                     continue
+
                 for f in files:
-                    if f.endswith((".log", ".db")):
+                    if f == ".env" or f.endswith(SKIP_EXTENSIONS):
                         continue
                     full = os.path.join(root, f)
-                    z.write(full, os.path.relpath(full, SOURCE))
+                    if os.path.abspath(full) == os.path.abspath(zip_path):
+                        continue
+                    rel = os.path.relpath(full, SOURCE)
+                    z.write(full, rel)
 
         print(f"Backup OK: {zip_path}")
 
-        # ลบไฟล์เก่าเกิน 7 วัน
         removed_count = 0
-        cutoff = datetime.now() - timedelta(days=KEEP_DAYS)
+        cutoff_ts = (datetime.now() - timedelta(days=KEEP_DAYS)).timestamp()
         for f in os.listdir(DEST):
             fp = os.path.join(DEST, f)
-            if os.path.getmtime(fp) < cutoff.timestamp():
+            if os.path.isfile(fp) and os.path.getmtime(fp) < cutoff_ts:
                 os.remove(fp)
                 removed_count += 1
                 print(f"ลบ backup เก่า: {f}")
