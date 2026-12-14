@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -26,6 +27,39 @@ def _get_api_key() -> str:
     return ""
 
 
+def _post_with_retry(
+    target_url: str,
+    data: bytes,
+    headers: dict[str, str],
+    timeout: int,
+    retries: int = 2,
+) -> bool:
+    for attempt in range(1, retries + 1):
+        req = urllib.request.Request(
+            target_url,
+            data=data,
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                if 200 <= int(resp.status) < 300:
+                    return True
+                print(f"[hub_client] unexpected HTTP {resp.status} from {target_url}")
+                return False
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", errors="ignore")
+            print(f"[hub_client] HTTP {e.code} from {target_url}: {body}")
+            # ถ้าเป็น 401/403 ไม่ต้องยิงซ้ำ ให้เช็ก API_KEY ใน Render Environment
+            if e.code in (401, 403):
+                return False
+        except Exception as e:
+            print(f"[hub_client] attempt {attempt}/{retries} error from {target_url}: {e}")
+            if attempt < retries:
+                time.sleep(2)
+    return False
+
+
 def report_node(
     node_id: str,
     name: str,
@@ -33,7 +67,7 @@ def report_node(
     status: str = "ONLINE",
     url: str = "",
     note: str = "",
-    timeout: int = 15,
+    timeout: int = 25,
 ) -> bool:
     if not node_id or not str(node_id).strip():
         print("[hub_client] missing node_id")
@@ -54,26 +88,12 @@ def report_node(
     api_key = _get_api_key()
     if api_key:
         headers["X-API-Key"] = api_key
+    else:
+        print("[hub_client] warning: API_KEY is not set in environment")
 
     any_success = False
     for target_url in _get_hub_urls():
-        req = urllib.request.Request(
-            target_url,
-            data=data,
-            headers=headers,
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                ok = 200 <= int(resp.status) < 300
-                if ok:
-                    any_success = True
-                else:
-                    print(f"[hub_client] unexpected HTTP {resp.status} from {target_url}")
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", errors="ignore")
-            print(f"[hub_client] HTTP {e.code} from {target_url}: {body}")
-        except Exception as e:
-            print(f"[hub_client] error from {target_url}: {e}")
+        if _post_with_retry(target_url, data, headers, timeout=timeout, retries=2):
+            any_success = True
 
     return any_success
