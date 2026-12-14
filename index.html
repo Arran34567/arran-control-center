@@ -1,586 +1,630 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ARRAN CONTROL CENTER | Live Ecosystem</title>
-  <style>
-    :root {
-      --bg: #070b14;
-      --card: #111827;
-      --card-border: #1f2937;
-      --accent: #10b981;
-      --accent-soft: rgba(16, 185, 129, 0.14);
-      --sky: #38bdf8;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: radial-gradient(circle at top, #0f172a 0%, var(--bg) 65%);
-      color: var(--text);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      min-height: 100vh;
-      padding: 20px 16px 48px;
-    }
-    .container { max-width: 1040px; margin: 0 auto; }
-    header {
-      background: var(--card);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      border-radius: 18px;
-      padding: 22px;
-      margin-bottom: 18px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    }
-    .title-box h1 {
-      font-size: 1.35rem;
-      color: var(--accent);
-      letter-spacing: 0.5px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .pulse {
-      width: 11px; height: 11px; border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
-      animation: blink 1.6s infinite;
-    }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-    .subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, button {
-      background: #0b1220;
-      color: var(--text);
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 9px 13px;
-      font-size: 0.88rem;
-      cursor: pointer;
-    }
-    button.primary {
-      background: var(--accent);
-      color: #04130d;
-      font-weight: 700;
-      border: none;
-    }
-    button:hover { opacity: 0.92; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ARRAN CONTROL CENTER | Live Ecosystem</title>
+<style>
+:root {
+  --bg: #070b14;
+  --card: #111827;
+  --card-border: #1f2937;
+  --accent: #10b981;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --sky: #38bdf8;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+}
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-    .stat-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 16px 18px;
-    }
-    .stat-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
-    .stat-value { font-size: 1.45rem; font-weight: 700; color: var(--text); }
-    .stat-value.ok { color: var(--accent); }
-    .stat-sub { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
 
-    .section-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin: 8px 0 12px;
-    }
-    .section-head h2 { font-size: 1.05rem; color: var(--sky); }
-    .last-update { font-size: 0.8rem; color: var(--muted); }
+body {
+  background: radial-gradient(circle at top, #0f172a 0%, var(--bg) 65%);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  padding: 20px 16px 48px;
+}
 
-    .nodes-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 14px;
-    }
-    .node-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 14px;
-      padding: 16px;
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-    .node-card:hover { transform: translateY(-2px); border-color: #334155; }
-    .node-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .node-name { font-weight: 700; font-size: 1rem; }
-    .node-id { font-size: 0.75rem; color: var(--muted); font-family: monospace; }
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-      letter-spacing: 0.4px;
-    }
-    .badge.ONLINE { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(16,185,129,0.4); }
-    .badge.STANDBY { background: rgba(245,158,11,0.14); color: var(--warn); border: 1px solid rgba(245,158,11,0.4); }
-    .badge.OFFLINE { background: rgba(239,68,68,0.14); color: var(--danger); border: 1px solid rgba(239,68,68,0.4); }
-    .node-role { font-size: 0.84rem; color: var(--sky); margin-bottom: 6px; }
-    .node-note { font-size: 0.84rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; }
-    .node-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.76rem;
-      color: var(--muted);
-      border-top: 1px solid #1e293b;
-      padding-top: 8px;
-    }
-    .node-foot a { color: var(--sky); text-decoration: none; }
-    .node-foot a:hover { text-decoration: underline; }
-    .error-banner {
-      display: none;
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fecaca;
-      padding: 12px 16px;
-      border-radius: 12px;
-      margin-bottom: 16px;
-      font-size: 0.88rem;
-    }
-    .grid-panel {
-      background: var(--card);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 16px;
-      padding: 18px;
-      margin-top: 22px;
-    }
-    .grid-panel h2 {
-      font-size: 1.05rem;
-      color: var(--sky);
-      margin-bottom: 12px;
-    }
-    .yt-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-    .yt-head h2 { margin-bottom: 0; }
-    .yt-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 12px;
-    }
-    .yt-box {
-      background: #0b1220;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 14px;
-      text-align: center;
-    }
-    .yt-label { font-size: 0.8rem; color: var(--muted); }
-    .yt-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
-    .island-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      background: #0b1220;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 10px 12px;
-      margin-bottom: 14px;
-    }
-    .island-status {
-      font-size: 0.85rem;
-      color: var(--accent);
-      font-weight: 600;
-      margin-right: auto;
-    }
-    .houses-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-    .house-box {
-      background: #0b1220;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 12px 14px;
-    }
-    .house-box strong { color: var(--text); }
-    .house-box small { color: var(--muted); display: block; margin-top: 6px; font-size: 0.75rem; }
-    .events-list {
-      list-style: none;
-      max-height: 220px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .events-list li {
-      background: #0b1220;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 0.82rem;
-      color: #cbd5e1;
-    }
-  </style>
+.container { max-width: 1040px; margin: 0 auto; }
+
+header {
+  background: var(--card);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 18px;
+  padding: 22px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.title-box h1 {
+  font-size: 1.35rem;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pulse {
+  width: 11px; height: 11px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  animation: blink 1.6s infinite;
+}
+
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.subtitle { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+select, button {
+  background: #0b1220;
+  color: var(--text);
+  border: 1px solid #334155;
+  border-radius: 10px;
+  padding: 9px 13px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+button.primary {
+  background: var(--accent);
+  color: #04130d;
+  font-weight: 700;
+  border: none;
+}
+
+button:hover { opacity: 0.92; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+
+.stat-label { color: var(--muted); font-size: 0.82rem; margin-bottom: 6px; }
+.stat-value { font-size: 1.45rem; font-weight: 700; color: var(--text); }
+.stat-value.ok { color: var(--accent); }
+.stat-sub { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+
+.section-head h2 { font-size: 1.05rem; color: var(--sky); }
+.last-update { font-size: 0.8rem; color: var(--muted); }
+
+.nodes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.node-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 16px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.node-card:hover { transform: translateY(-2px); border-color: #334155; }
+
+.node-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.node-name { font-weight: 700; font-size: 1rem; }
+.node-id { font-size: 0.75rem; color: var(--muted); font-family: monospace; }
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.badge.ONLINE {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(16,185,129,0.4);
+}
+
+.badge.STANDBY {
+  background: rgba(245,158,11,0.14);
+  color: var(--warn);
+  border: 1px solid rgba(245,158,11,0.4);
+}
+
+.badge.ALERT {
+  background: rgba(245,158,11,0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245,158,11,0.5);
+}
+
+.badge.OFFLINE {
+  background: rgba(239,68,68,0.14);
+  color: var(--danger);
+  border: 1px solid rgba(239,68,68,0.4);
+}
+
+.node-role { font-size: 0.84rem; color: var(--sky); margin-bottom: 6px; }
+.node-note { font-size: 0.84rem; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; }
+
+.node-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.76rem;
+  color: var(--muted);
+  border-top: 1px solid #1e293b;
+  padding-top: 8px;
+}
+
+.node-foot a { color: var(--sky); text-decoration: none; }
+.node-foot a:hover { text-decoration: underline; }
+
+.error-banner {
+  display: none;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  font-size: 0.88rem;
+}
+
+.grid-panel {
+  background: var(--card);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 16px;
+  padding: 18px;
+  margin-top: 22px;
+}
+
+.grid-panel h2 {
+  font-size: 1.05rem;
+  color: var(--sky);
+  margin-bottom: 12px;
+}
+
+.yt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.yt-head h2 { margin-bottom: 0; }
+
+.yt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.yt-box {
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  padding: 14px;
+  text-align: center;
+}
+
+.yt-label { font-size: 0.8rem; color: var(--muted); }
+.yt-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+
+.island-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.houses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.house-card {
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.event-item {
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="title-box">
-        <h1><span class="pulse"></span> ARRAN CONTROL CENTER</h1>
-        <div class="subtitle">เจ้าของสิทธิ์: <strong>อารัญ คหาปนะ (@Arran34567)</strong> • ระบบศูนย์กลางอัตโนมัติ</div>
-      </div>
-      <div class="controls">
-        <select id="hubSelect" title="เลือกเซิร์ฟเวอร์หลัก">
-          <option value="https://arran-v14.onrender.com">Hub: arran-v14.onrender.com</option>
-          <option value="https://arran-control-center.onrender.com">Hub: arran-control-center.onrender.com</option>
-        </select>
-        <button id="refreshNowBtn" class="primary" type="button" onclick="refreshAll()">รีเฟรชทันที</button>
-      </div>
-    </header>
+<div class="container">
+  <header>
+    <div class="title-box">
+      <h1><span class="pulse"></span> ARRAN CONTROL CENTER</h1>
+      <div class="subtitle">เจ้าของสิทธิ์: อารัญ คหาปนะ (@Arran34567) • ระบบศูนย์กลางอัตโนมัติ</div>
+    </div>
+    <div class="controls">
+      <select id="hubSelect" aria-label="เลือก Hub">
+        <option value="https://arran-v14.onrender.com">Hub: arran-v14.onrender.com</option>
+        <option value="https://arran-control-center.onrender.com">Hub: arran-control-center.onrender.com</option>
+      </select>
+      <button id="refreshBtn" class="primary" type="button" onclick="refreshAll()">รีเฟรชทันที</button>
+    </div>
+  </header>
 
-    <div id="errorBanner" class="error-banner"></div>
+  <div id="errorBanner" class="error-banner"></div>
 
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">สถานะศูนย์กลาง</div>
-        <div class="stat-value ok" id="hubStatus">กำลังเชื่อมต่อ...</div>
-        <div class="stat-sub" id="hubVersion">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">โหนดที่ออนไลน์</div>
-        <div class="stat-value ok" id="onlineCount">0 / 0</div>
-        <div class="stat-sub">ซิงก์อัตโนมัติทุก 5 นาที</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">ทรัพยากรเซิร์ฟเวอร์</div>
-        <div class="stat-value" id="sysRes">-</div>
-        <div class="stat-sub" id="sysDisk">Disk: -</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Uptime</div>
-        <div class="stat-value" id="uptimeVal">-</div>
-        <div class="stat-sub">Python Runtime</div>
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">สถานะศูนย์กลาง</div>
+      <div id="hubStatus" class="stat-value ok">LOADING</div>
+      <div id="hubVersion" class="stat-sub">ARUN ระบบจริง (v1.4-production)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">โหนดที่ออนไลน์</div>
+      <div id="onlineCount" class="stat-value ok">- / -</div>
+      <div class="stat-sub">ซิงก์อัตโนมัติทุก 15 วินาที</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">ทรัพยากรเซิร์ฟเวอร์</div>
+      <div id="sysRes" class="stat-value">CPU - • RAM -</div>
+      <div id="sysDisk" class="stat-sub">Disk: -</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Uptime</div>
+      <div id="uptimeVal" class="stat-value">-</div>
+      <div class="stat-sub">Python Runtime</div>
+    </div>
+  </section>
+
+  <section class="grid-panel">
+    <div class="yt-head">
+      <h2>📺 YouTube Channel Metrics</h2>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span id="ytStatusText" class="last-update">รอโหลดข้อมูล YouTube...</span>
+        <button id="refreshYtBtn" type="button" onclick="refreshYoutube(true)">รีเฟรชยอด YouTube</button>
       </div>
     </div>
-
-    <section class="grid-panel" id="youtube-card" style="margin-top:0;margin-bottom:20px;">
-      <div class="yt-head">
-        <div>
-          <h2>📺 YouTube Channel Metrics</h2>
-          <div id="yt-status-text" style="font-size:0.8rem;color:var(--muted);margin-top:4px;">กำลังโหลดข้อมูลจาก /api/youtube...</div>
-        </div>
-        <button id="yt-refresh-btn" type="button" onclick="loadYoutubeMetrics()">รีเฟรชยอด YouTube</button>
+    <div class="yt-grid">
+      <div class="yt-box">
+        <div class="yt-label">ผู้ติดตาม (Subs)</div>
+        <div id="ytSubs" class="yt-val">0</div>
       </div>
-      <div class="yt-grid">
-        <div class="yt-box">
-          <div class="yt-label">ผู้ติดตาม (Subs)</div>
-          <div class="yt-val" id="yt-subs" style="color:var(--accent);">0</div>
-        </div>
-        <div class="yt-box">
-          <div class="yt-label">ยอดวิว (Views)</div>
-          <div class="yt-val" id="yt-views" style="color:var(--sky);">0</div>
-        </div>
-        <div class="yt-box">
-          <div class="yt-label">วิดีโอ (Videos)</div>
-          <div class="yt-val" id="yt-videos" style="color:var(--warn);">0</div>
-        </div>
+      <div class="yt-box">
+        <div class="yt-label">ยอดวิว (Views)</div>
+        <div id="ytViews" class="yt-val">0</div>
       </div>
-    </section>
-
-    <div class="section-head">
-      <h2>📡 เครือข่ายโหนดทั้งหมด (Live Nodes Registry)</h2>
-      <span class="last-update" id="lastSyncText">อัปเดตล่าสุด: -</span>
+      <div class="yt-box">
+        <div class="yt-label">วิดีโอ (Videos)</div>
+        <div id="ytVideos" class="yt-val">0</div>
+      </div>
     </div>
+  </section>
 
-    <div class="nodes-grid" id="nodesGrid"></div>
-
-    <section class="grid-panel">
-      <h2>🏡 3 HOUSES LIVE — PHUKET GRID</h2>
-
-      <div class="island-bar">
-        <span class="island-status" id="islandStatus">Siri AI • Ready</span>
-        <button type="button" onclick="sendGridCommand('phuket-h1', 'AC 24°C · Eco Mode')">H1: แอร์ 24°C</button>
-        <button type="button" onclick="sendGridCommand('phuket-h2', 'Night Guard · Lock Active')">H2: ล็อกบ้าน</button>
-        <button type="button" onclick="sendGridCommand('phuket-h3', 'Pool & Villa Lights ON')">H3: เปิดไฟ</button>
-      </div>
-
-      <div class="houses-row" id="housesGrid"></div>
-
-      <h2 style="margin-top: 8px;">📜 Recent Events</h2>
-      <ul class="events-list" id="eventsList">
-        <li>กำลังโหลดบันทึกเหตุการณ์...</li>
-      </ul>
-    </section>
+  <div class="section-head">
+    <h2>📡 เครือข่ายโหนดทั้งหมด (Live Nodes Registry)</h2>
+    <span id="lastSyncText" class="last-update">อัปเดตล่าสุด: -</span>
   </div>
+  <section id="nodesGrid" class="nodes-grid"></section>
 
-  <script>
-    const hubSelect = document.getElementById("hubSelect");
-    const errorBanner = document.getElementById("errorBanner");
-    const REQUEST_TIMEOUT_MS = 10000;
-    let isRefreshing = false;
+  <section class="grid-panel">
+    <h2>🏡 3 HOUSES LIVE — PHUKET GRID</h2>
+    <div class="island-bar">
+      <button type="button" onclick="sendGridCommand('phuket-h1', 'ONLINE', 'AC 24°C · Eco Mode')">H1: แอร์ 24°C</button>
+      <button type="button" onclick="sendGridCommand('phuket-h2', 'ONLINE', 'Night Guard · Lock Active')">H2: ล็อกบ้าน</button>
+      <button type="button" onclick="sendGridCommand('phuket-h3', 'ONLINE', 'Pool & Villa Lights ON')">H3: เปิดไฟ</button>
+    </div>
+    <div id="housesGrid" class="houses-grid"></div>
+  </section>
 
-    function escapeHtml(val) {
-      return String(val ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
+  <section class="grid-panel">
+    <h2>📜 Recent Events</h2>
+    <div id="eventsList" class="events-list"></div>
+  </section>
+</div>
+
+<script>
+let isRefreshing = false;
+let isSyncingYt = false;
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeUrl(raw) {
+  const s = String(raw || "").trim();
+  if (s.startsWith("https://") || s.startsWith("http://")) {
+    return s;
+  }
+  return "";
+}
+
+function formatThaiTime(isoStr) {
+  if (!isoStr) return "-";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return escapeHtml(isoStr);
+  return d.toLocaleTimeString("th-TH") + " น.";
+}
+
+function formatUptime(sec) {
+  const s = Number(sec);
+  if (!Number.isFinite(s) || s < 0) return "-";
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = Math.floor(s % 60);
+  return `${h}ชม. ${m}น. ${r}วิ.`;
+}
+
+function getHubBase() {
+  const sel = document.getElementById("hubSelect");
+  return (sel ? sel.value : "https://arran-v14.onrender.com").replace(/\/+$/, "");
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new Error(`หมดเวลาเชื่อมต่อ (${Math.round(timeoutMs / 1000)} วินาที)`);
     }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-    function safeUrl(rawUrl) {
-      if (!rawUrl) return "";
-      try {
-        const parsed = new URL(String(rawUrl));
-        return (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : "";
-      } catch {
-        return "";
-      }
+async function refreshYoutube(forceSync = false) {
+  if (isSyncingYt) return;
+  isSyncingYt = true;
+  const base = getHubBase();
+  const ytStatusEl = document.getElementById("ytStatusText");
+  const ytBtn = document.getElementById("refreshYtBtn");
+  if (ytBtn) ytBtn.disabled = true;
+
+  try {
+    if (ytStatusEl) {
+      ytStatusEl.textContent = forceSync ? "กำลังซิงก์ข้อมูล YouTube..." : "กำลังโหลดข้อมูล YouTube...";
     }
-
-    async function fetchWithTimeout(url, options = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        return await fetch(url, { ...options, signal: controller.signal });
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          throw new Error(`หมดเวลาเชื่อมต่อ (${Math.round(timeoutMs / 1000)} วินาที)`);
-        }
-        throw err;
-      } finally {
-        clearTimeout(timer);
-      }
+    const res = await fetchWithTimeout(
+      `${base}/api/youtube`,
+      forceSync ? { method: "POST" } : { method: "GET" },
+      20000
+    );
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
     }
-
-    function formatThaiTime(isoStr) {
-      if (!isoStr) return "ยังไม่เคยรายงาน";
-      try {
-        const d = new Date(isoStr);
-        if (Number.isNaN(d.getTime())) return escapeHtml(isoStr);
-        return d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " น.";
-      } catch {
-        return escapeHtml(isoStr);
-      }
+    const yt = data.youtube || {};
+    document.getElementById("ytSubs").textContent = Number(yt.subs || 0).toLocaleString("th-TH");
+    document.getElementById("ytViews").textContent = Number(yt.views || 0).toLocaleString("th-TH");
+    document.getElementById("ytVideos").textContent = Number(yt.videos || 0).toLocaleString("th-TH");
+    if (ytStatusEl) {
+      ytStatusEl.textContent = "อัปเดตข้อมูล YouTube แล้ว";
     }
-
-    function formatUptime(sec) {
-      if (typeof sec !== "number" || Number.isNaN(sec)) return "-";
-      const h = Math.floor(sec / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      const s = Math.floor(sec % 60);
-      return `${h}ชม. ${m}น. ${s}วิ.`;
+  } catch (err) {
+    if (ytStatusEl) {
+      ytStatusEl.textContent = `YouTube: ${err.message}`;
     }
+  } finally {
+    isSyncingYt = false;
+    if (ytBtn) ytBtn.disabled = false;
+  }
+}
 
-    async function loadYoutubeMetrics() {
-      const subsEl = document.getElementById("yt-subs");
-      const viewsEl = document.getElementById("yt-views");
-      const videosEl = document.getElementById("yt-videos");
-      const statusEl = document.getElementById("yt-status-text");
-      const btnEl = document.getElementById("yt-refresh-btn");
-
-      if (!subsEl || !viewsEl || !videosEl || !statusEl) return;
-
-      const base = String(hubSelect.value || "").replace(/\/+$/, "");
-      if (btnEl) btnEl.disabled = true;
-      statusEl.textContent = "กำลังซิงก์ข้อมูล YouTube...";
-
-      try {
-        const res = await fetchWithTimeout(`${base}/api/youtube`, { cache: "no-store" }, REQUEST_TIMEOUT_MS);
-        const data = await res.json();
-
-        if (!res.ok || !data || data.ok === false) {
-          statusEl.textContent = `ยังดึงข้อมูลไม่ได้ (${data && data.error ? data.error : `HTTP ${res.status}`})`;
-          return;
-        }
-
-        const yt = data.youtube || {};
-        const subsNum = Number(yt.subs || 0);
-        const viewsNum = Number(yt.views || 0);
-        const videosNum = Number(yt.videos || 0);
-
-        subsEl.textContent = subsNum.toLocaleString();
-        viewsEl.textContent = viewsNum.toLocaleString();
-        videosEl.textContent = videosNum.toLocaleString();
-
-        const allZero = subsNum === 0 && viewsNum === 0 && videosNum === 0;
-        statusEl.textContent = allZero
-          ? `เชื่อมต่อ /api/youtube แล้ว (${new Date().toLocaleTimeString("th-TH")} น.) • ขณะนี้ยอดเป็น 0`
-          : `อัปเดตยอด YouTube ล่าสุดเมื่อ ${new Date().toLocaleTimeString("th-TH")} น.`;
-      } catch (err) {
-        statusEl.textContent = err && err.message ? `YouTube: ${err.message}` : "เชื่อมต่อ /api/youtube ไม่สำเร็จ";
-      } finally {
-        if (btnEl) btnEl.disabled = false;
-      }
+async function sendGridCommand(id, status, note) {
+  const base = getHubBase();
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/grid-command`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status, note }),
+      },
+      12000
+    );
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
     }
+    await refreshAll();
+  } catch (err) {
+    const banner = document.getElementById("errorBanner");
+    banner.style.display = "block";
+    banner.textContent = `⚠️ ส่งคำสั่งโหนดไม่สำเร็จ: ${err.message}`;
+  }
+}
 
-    async function loadHousesAndEvents() {
-      const base = String(hubSelect.value || "").replace(/\/+$/, "");
-      const [nodesRes, eventsRes] = await Promise.all([
-        fetchWithTimeout(`${base}/api/nodes`, { cache: "no-store" }, REQUEST_TIMEOUT_MS),
-        fetchWithTimeout(`${base}/api/events`, { cache: "no-store" }, REQUEST_TIMEOUT_MS)
-      ]);
-      if (!nodesRes.ok || !eventsRes.ok) {
-        throw new Error(`HTTP ${nodesRes.status} / ${eventsRes.status}`);
-      }
+async function loadHousesAndEvents(nodesObj) {
+  const base = getHubBase();
+  const houseIds = ["phuket-h1", "phuket-h2", "phuket-h3"];
+  const housesGrid = document.getElementById("housesGrid");
+  housesGrid.innerHTML = "";
 
-      const nodesData = await nodesRes.json();
-      const eventsData = await eventsRes.json();
+  houseIds.forEach((id) => {
+    const n = nodesObj[id] || { name: id, status: "STANDBY", note: "รอข้อมูล", last_seen: "" };
+    const st = (n.status || "STANDBY").toUpperCase();
+    const safeClass = ["ONLINE", "STANDBY", "OFFLINE", "ALERT"].includes(st) ? st : "STANDBY";
+    const card = document.createElement("div");
+    card.className = "house-card";
+    card.innerHTML = `
+      <div class="node-top">
+        <div>
+          <div class="node-name">${escapeHtml(n.name || id)}</div>
+          <div class="node-id">${escapeHtml(id)}</div>
+        </div>
+        <span class="badge ${safeClass}">${escapeHtml(st)}</span>
+      </div>
+      <div class="node-note">${escapeHtml(n.note || "-")}</div>
+      <div class="node-foot"><span>เห็นล่าสุด: ${formatThaiTime(n.last_seen)}</span></div>
+    `;
+    housesGrid.appendChild(card);
+  });
 
-      const nodesObj = nodesData.nodes || {};
-      const houseIds = ["phuket-h1", "phuket-h2", "phuket-h3"];
-      const housesGrid = document.getElementById("housesGrid");
-      if (housesGrid) {
-        housesGrid.innerHTML = houseIds.map((hid) => {
-          const n = nodesObj[hid] || {};
-          return `
-            <div class="house-box">
-              <div><strong>${escapeHtml(n.name || hid)}</strong> — <span style="color:var(--accent)">${escapeHtml(n.status || "ONLINE")}</span></div>
-              <div style="margin-top:4px;font-size:0.84rem;color:#cbd5e1">${escapeHtml(n.note || "-")}</div>
-              <small>เห็นล่าสุด: ${formatThaiTime(n.last_seen)}</small>
-            </div>
-          `;
-        }).join("");
-      }
-
-      const eventsList = document.getElementById("eventsList");
-      if (eventsList) {
-        const evs = (eventsData.events || []).slice(0, 12);
-        eventsList.innerHTML = evs.length
-          ? evs.map((ev) => `<li>[${escapeHtml(ev.node_id)}] <strong>${escapeHtml(ev.event_type)}</strong>: ${escapeHtml(ev.detail)} <small style="color:var(--muted)">(${escapeHtml(ev.created_at || "")})</small></li>`).join("")
-          : `<li>ยังไม่มีเหตุการณ์บันทึกล่าสุด</li>`;
-      }
+  try {
+    const evRes = await fetchWithTimeout(`${base}/api/events`, { method: "GET" }, 12000);
+    const evData = await evRes.json();
+    const eventsList = document.getElementById("eventsList");
+    eventsList.innerHTML = "";
+    const events = Array.isArray(evData.events) ? evData.events : [];
+    if (!events.length) {
+      eventsList.innerHTML = `<div class="event-item">ยังไม่มีเหตุการณ์ล่าสุด</div>`;
+      return;
     }
-
-    async function sendGridCommand(nodeId, noteText) {
-      const base = String(hubSelect.value || "").replace(/\/+$/, "");
-      const islandEl = document.getElementById("islandStatus");
-      if (islandEl) islandEl.textContent = `กำลังส่งคำสั่งไป ${nodeId}...`;
-
-      try {
-        const res = await fetchWithTimeout(`${base}/api/grid-command`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: nodeId,
-            status: "ONLINE",
-            note: noteText
-          })
-        }, REQUEST_TIMEOUT_MS);
-        const data = await res.json();
-        if (islandEl) {
-          islandEl.textContent = data.ok
-            ? `อัปเดต ${nodeId}: ${noteText}`
-            : `ส่งไม่สำเร็จ: ${data.error || "ตรวจสอบ Route /api/grid-command"}`;
-        }
-        await loadHousesAndEvents();
-      } catch (err) {
-        if (islandEl) islandEl.textContent = `ผิดพลาด: ${err.message}`;
-      }
-    }
-
-    async function refreshAll() {
-      if (isRefreshing) return;
-      isRefreshing = true;
-
-      const base = String(hubSelect.value || "").replace(/\/+$/, "");
-      const refreshBtn = document.getElementById("refreshNowBtn");
-      if (refreshBtn) refreshBtn.disabled = true;
-      errorBanner.style.display = "none";
-
-      try {
-        const [statusRes, nodesRes] = await Promise.all([
-          fetchWithTimeout(`${base}/api/status`, { cache: "no-store" }, REQUEST_TIMEOUT_MS),
-          fetchWithTimeout(`${base}/api/nodes`, { cache: "no-store" }, REQUEST_TIMEOUT_MS)
-        ]);
-
-        if (!statusRes.ok || !nodesRes.ok) {
-          throw new Error(`HTTP ${statusRes.status} / ${nodesRes.status}`);
-        }
-
-        const statusData = await statusRes.json();
-        const nodesData = await nodesRes.json();
-
-        const arun = statusData.arun_status || {};
-        const metrics = statusData.metrics || {};
-
-        document.getElementById("hubStatus").textContent = arun.status || "ONLINE";
-        document.getElementById("hubVersion").textContent = `${arun.system || "ARUN ระบบจริง"} (${arun.version || "v1.4"})`;
-
-        const cpu = metrics.cpu_percent !== undefined ? `${metrics.cpu_percent}%` : "-";
-        const ram = metrics.ram_percent !== undefined ? `${metrics.ram_percent}%` : "-";
-        document.getElementById("sysRes").textContent = `CPU ${cpu} • RAM ${ram}`;
-        document.getElementById("sysDisk").textContent = metrics.disk_percent !== undefined ? `Disk ใช้ไป ${metrics.disk_percent}%` : "Disk: ปกติ";
-        document.getElementById("uptimeVal").textContent = formatUptime(metrics.uptime_seconds);
-
-        const nodesObj = nodesData.nodes || {};
-        const entries = Object.entries(nodesObj);
-        const onlineTotal = entries.filter(([, n]) => n.status === "ONLINE").length;
-
-        document.getElementById("onlineCount").textContent = `${onlineTotal} / ${entries.length} ONLINE`;
-        document.getElementById("lastSyncText").textContent = `อัปเดตล่าสุด: ${new Date().toLocaleTimeString("th-TH")} น.`;
-
-        const grid = document.getElementById("nodesGrid");
-        grid.innerHTML = "";
-
-        entries.sort((a, b) => a[0].localeCompare(b[0])).forEach(([id, node]) => {
-          const st = (node.status || "STANDBY").toUpperCase();
-          const safeClass = ["ONLINE", "STANDBY", "OFFLINE"].includes(st) ? st : "STANDBY";
-          const link = safeUrl(node.url);
-          const card = document.createElement("div");
-          card.className = "node-card";
-          card.innerHTML = `
-            <div class="node-top">
-              <div>
-                <div class="node-name">${escapeHtml(node.name || id)}</div>
-                <div class="node-id">${escapeHtml(id)}</div>
-              </div>
-              <span class="badge ${safeClass}">${escapeHtml(st)}</span>
-            </div>
-            <div class="node-role">${escapeHtml(node.role || "Connected Node")}</div>
-            <div class="node-note">${escapeHtml(node.note || "-")}</div>
-            <div class="node-foot">
-              <span>เห็นล่าสุด: ${formatThaiTime(node.last_seen)}</span>
-              ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ ↗</a>` : `<span>Internal</span>`}
-            </div>
-          `;
-          grid.appendChild(card);
-        });
-
-        await loadHousesAndEvents();
-      } catch (err) {
-        errorBanner.style.display = "block";
-        errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติดปัญหาการเชื่อมต่อ: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งครับ`;
-      } finally {
-        isRefreshing = false;
-        if (refreshBtn) refreshBtn.disabled = false;
-      }
-    }
-
-    hubSelect.addEventListener("change", () => {
-      refreshAll();
-      loadYoutubeMetrics();
+    events.forEach((ev) => {
+      const item = document.createElement("div");
+      item.className = "event-item";
+      item.innerHTML = `
+        <strong>[${escapeHtml(ev.node_id || "system")}]</strong>
+        ${escapeHtml(ev.event_type || "EVENT")}: ${escapeHtml(ev.detail || "")}
+        <span class="last-update">(${escapeHtml(ev.created_at || "")})</span>
+      `;
+      eventsList.appendChild(item);
     });
-    refreshAll();
-    loadYoutubeMetrics();
-    setInterval(refreshAll, 15000);
-  </script>
+  } catch (err) {
+    const eventsList = document.getElementById("eventsList");
+    eventsList.innerHTML = `<div class="event-item">โหลดเหตุการณ์ไม่สำเร็จ: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+async function refreshAll() {
+  if (isRefreshing) return;
+  isRefreshing = true;
+
+  const base = getHubBase();
+  const refreshBtn = document.getElementById("refreshBtn");
+  const errorBanner = document.getElementById("errorBanner");
+  if (refreshBtn) refreshBtn.disabled = true;
+
+  try {
+    const [statusRes, nodesRes] = await Promise.all([
+      fetchWithTimeout(`${base}/api/status`, { method: "GET" }, 12000),
+      fetchWithTimeout(`${base}/api/nodes`, { method: "GET" }, 12000),
+    ]);
+
+    if (!statusRes.ok || !nodesRes.ok) {
+      throw new Error(`HTTP ${statusRes.status} / ${nodesRes.status}`);
+    }
+
+    errorBanner.style.display = "none";
+
+    const statusData = await statusRes.json();
+    const nodesData = await nodesRes.json();
+    const arun = statusData.arun_status || {};
+    const metrics = statusData.metrics || {};
+
+    document.getElementById("hubStatus").textContent = arun.status || "ONLINE";
+    document.getElementById("hubVersion").textContent = `${arun.system || "ARUN ระบบจริง"} (${arun.version || "v1.4"})`;
+
+    const cpu = metrics.cpu_percent !== undefined ? `${metrics.cpu_percent}%` : "-";
+    const ram = metrics.ram_percent !== undefined ? `${metrics.ram_percent}%` : "-";
+    document.getElementById("sysRes").textContent = `CPU ${cpu} • RAM ${ram}`;
+    document.getElementById("sysDisk").textContent = metrics.disk_percent !== undefined ? `Disk ใช้ไป ${metrics.disk_percent}%` : "Disk: ปกติ";
+    document.getElementById("uptimeVal").textContent = formatUptime(metrics.uptime_seconds);
+
+    const nodesObj = nodesData.nodes || {};
+    const entries = Object.entries(nodesObj);
+    const onlineTotal = entries.filter(([, n]) => String(n.status || "").toUpperCase() === "ONLINE").length;
+    document.getElementById("onlineCount").textContent = `${onlineTotal} / ${entries.length} ONLINE`;
+    document.getElementById("lastSyncText").textContent = `อัปเดตล่าสุด: ${new Date().toLocaleTimeString("th-TH")} น.`;
+
+    const grid = document.getElementById("nodesGrid");
+    grid.innerHTML = "";
+
+    entries.sort((a, b) => a[0].localeCompare(b[0])).forEach(([id, node]) => {
+      const st = (node.status || "STANDBY").toUpperCase();
+      const safeClass = ["ONLINE", "STANDBY", "OFFLINE", "ALERT"].includes(st) ? st : "STANDBY";
+      const link = safeUrl(node.url);
+      const card = document.createElement("div");
+      card.className = "node-card";
+      card.innerHTML = `
+        <div class="node-top">
+          <div>
+            <div class="node-name">${escapeHtml(node.name || id)}</div>
+            <div class="node-id">${escapeHtml(id)}</div>
+          </div>
+          <span class="badge ${safeClass}">${escapeHtml(st)}</span>
+        </div>
+        <div class="node-role">${escapeHtml(node.role || "Connected Node")}</div>
+        <div class="node-note">${escapeHtml(node.note || "-")}</div>
+        <div class="node-foot">
+          <span>เห็นล่าสุด: ${formatThaiTime(node.last_seen)}</span>
+          ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">เปิดลิงก์ ↗</a>` : `<span>Internal</span>`}
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    await loadHousesAndEvents(nodesObj);
+  } catch (err) {
+    errorBanner.style.display = "block";
+    errorBanner.textContent = `⚠️ กำลังปลุกเซิร์ฟเวอร์ (${base}) หรือติดปัญหาการเชื่อมต่อ: ${err.message} — ลองกด "รีเฟรชทันที" อีกครั้งครับ`;
+  } finally {
+    isRefreshing = false;
+    if (refreshBtn) refreshBtn.disabled = false;
+  }
+}
+
+document.getElementById("hubSelect").addEventListener("change", () => {
+  refreshAll();
+  refreshYoutube(false);
+});
+
+refreshAll();
+refreshYoutube(false);
+setInterval(refreshAll, 15000);
+</script>
 </body>
 </html>
