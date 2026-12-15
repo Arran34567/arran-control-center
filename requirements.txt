@@ -10,4 +10,5 @@ loguru
 schedule
 
 Flask-Limiter
+openai
 
