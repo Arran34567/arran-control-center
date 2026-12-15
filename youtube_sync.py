@@ -71,7 +71,7 @@ def _read_db_fallback_stats(db_path: Path = DB_PATH) -> dict:
 
     conn = None
     try:
-        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5)
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=3)
         tables = {
             r[0]
             for r in conn.execute(
@@ -128,7 +128,7 @@ def _record_channel_snapshot(data: dict, source: str, db_path: Path = DB_PATH) -
 
     conn = None
     try:
-        conn = sqlite3.connect(str(db_path), timeout=5)
+        conn = sqlite3.connect(str(db_path), timeout=3)
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS channel_snapshots (
@@ -163,7 +163,9 @@ def _record_channel_snapshot(data: dict, source: str, db_path: Path = DB_PATH) -
             conn.close()
 
 
-def _notify_hub(status: str, note: str) -> None:
+def _notify_hub(status: str, note: str, enabled: bool = True) -> None:
+    if not enabled:
+        return
     try:
         report_node(
             node_id="youtube-sync",
@@ -176,13 +178,14 @@ def _notify_hub(status: str, note: str) -> None:
         print(f"[youtube_sync] แจ้งเตือนเข้าศูนย์กลางไม่สำเร็จ: {exc}")
 
 
-def sync_youtube(force_refresh: bool = False) -> dict:
+def sync_youtube(force_refresh: bool = False, notify: bool = True) -> dict:
     if not force_refresh:
         cached = _normalize_stats(get_cached_data())
         if _has_any_stats(cached):
             _notify_hub(
                 "ONLINE",
                 f"Cache active · Subs={cached['subs']} Views={cached['views']} Videos={cached['videos']}",
+                enabled=notify,
             )
             return cached
 
@@ -199,11 +202,12 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             _notify_hub(
                 "ONLINE",
                 f"Fallback active · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
+                enabled=notify,
             )
             return fallback
 
         print("[youtube_sync] ยังไม่ได้ตั้งค่า YOUTUBE_API_KEY หรือ YOUTUBE_CHANNEL_ID และไม่พบข้อมูลสำรอง")
-        _notify_hub("ALERT", "Missing YOUTUBE_API_KEY or YOUTUBE_CHANNEL_ID")
+        _notify_hub("ALERT", "Missing YOUTUBE_API_KEY or YOUTUBE_CHANNEL_ID", enabled=notify)
         return {"subs": 0, "views": 0, "videos": 0}
 
     try:
@@ -214,7 +218,7 @@ def sync_youtube(force_refresh: bool = False) -> dict:
                 "id": channel_id,
                 "key": api_key,
             },
-            timeout=10,
+            timeout=5,
         )
         resp.raise_for_status()
         payload = resp.json() or {}
@@ -235,6 +239,7 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             _notify_hub(
                 "ONLINE",
                 f"Live API · Subs={data['subs']} Views={data['views']} Videos={data['videos']}",
+                enabled=notify,
             )
             return data
 
@@ -246,10 +251,11 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             _notify_hub(
                 "ONLINE",
                 f"Fallback after empty API · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
+                enabled=notify,
             )
             return fallback
 
-        _notify_hub("ONLINE", "Live API connected (0 stats)")
+        _notify_hub("ONLINE", "Live API connected (0 stats)", enabled=notify)
         return data
 
     except Exception as exc:
@@ -259,6 +265,7 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             _notify_hub(
                 "ONLINE",
                 f"Stale cache used · Subs={cached['subs']} Views={cached['views']} Videos={cached['videos']}",
+                enabled=notify,
             )
             return cached
 
@@ -270,10 +277,11 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             _notify_hub(
                 "ONLINE",
                 f"Fallback used · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
+                enabled=notify,
             )
             return fallback
 
-        _notify_hub("ALERT", f"YouTube sync error: {exc}")
+        _notify_hub("ALERT", f"YouTube sync error: {exc}", enabled=notify)
         return {"subs": 0, "views": 0, "videos": 0}
 
 
