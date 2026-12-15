@@ -1,17 +1,12 @@
-
 services:
   - type: web
     name: arran-control-center
     env: python
     plan: free
-
     buildCommand: pip install -r requirements.txt
-
-    startCommand: gunicorn server:app
-
+    startCommand: gunicorn server:app --workers 2 --threads 4 --timeout 90 --graceful-timeout 30
     envVars:
       - key: DASHBOARD_USER
         value: admin
-
       - key: DASHBOARD_PASS
         value: arran1234
