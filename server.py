@@ -379,13 +379,17 @@ def get_system_metrics():
 
 def _fetch_youtube_stats():
     if _raw_sync_youtube:
-        raw = _raw_sync_youtube()
-        if isinstance(raw, dict):
-            nested = raw.get("youtube") if isinstance(raw.get("youtube"), dict) else raw
-            subs = int(nested.get("subs", nested.get("subscriberCount", 0)) or 0)
-            views = int(nested.get("views", nested.get("viewCount", 0)) or 0)
-            videos = int(nested.get("videos", nested.get("videoCount", 0)) or 0)
-            return subs, views, videos
+        try:
+            raw = _raw_sync_youtube(notify=False)
+            if isinstance(raw, dict):
+                nested = raw.get("youtube") if isinstance(raw.get("youtube"), dict) else raw
+                subs = int(nested.get("subs", nested.get("subscriberCount", 0)) or 0)
+                views = int(nested.get("views", nested.get("viewCount", 0)) or 0)
+                videos = int(nested.get("videos", nested.get("videoCount", 0)) or 0)
+                if any(v > 0 for v in (subs, views, videos)):
+                    return subs, views, videos
+        except Exception as exc:
+            print(f"[_fetch_youtube_stats] _raw_sync_youtube error: {exc}")
 
     yt_key = (os.getenv("YOUTUBE_API_KEY") or "").strip()
     ch_id = (os.getenv("YOUTUBE_CHANNEL_ID") or "").strip()
@@ -396,7 +400,7 @@ def _fetch_youtube_stats():
         "https://www.googleapis.com/youtube/v3/channels"
         f"?part=statistics&id={urllib.parse.quote(ch_id)}&key={urllib.parse.quote(yt_key)}"
     )
-    with urllib.request.urlopen(api_url, timeout=8) as resp:
+    with urllib.request.urlopen(api_url, timeout=5) as resp:
         payload = json.loads(resp.read().decode())
 
     items = payload.get("items") or []
