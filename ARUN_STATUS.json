@@ -1,5 +1,12 @@
 {
   "owner": "อารัญ คหาปนะ",
+  "handle": "@Arran34567",
   "status": "OK",
-  "system": "ARUN ระบบจริง"
+  "system": "ARUN ระบบจริง",
+  "version": "v1.4-production",
+  "youtube": {
+    "subs": 1,
+    "views": 1,
+    "videos": 1
+  }
 }
