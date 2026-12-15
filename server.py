@@ -4,10 +4,12 @@ import time
 import platform
 import sqlite3
 import secrets
+import tempfile
 import urllib.parse
 import urllib.request
-
 from datetime import datetime, timezone
+from pathlib import Path
+
 from flask import Flask, jsonify, render_template_string, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -26,6 +28,11 @@ try:
     from youtube_sync import sync_youtube as _raw_sync_youtube
 except Exception:
     _raw_sync_youtube = None
+
+try:
+    from csv_loader import load_csv_to_analytics as _raw_load_csv_to_analytics
+except Exception:
+    _raw_load_csv_to_analytics = None
 
 app = Flask(__name__)
 START_TIME = time.time()
@@ -691,6 +698,74 @@ def api_youtube():
         }), 502
 
 
+@app.route("/api/analytics/import-csv", methods=["POST"])
+@limiter.limit("20 per minute")
+def api_import_analytics_csv():
+    if not verify_api_key():
+        return jsonify({
+            "ok": False,
+            "error": "UNAUTHORIZED"
+        }), 401
+
+    if not _raw_load_csv_to_analytics:
+        return jsonify({
+            "ok": False,
+            "error": "CSV_LOADER_UNAVAILABLE"
+        }), 503
+
+    if "file" not in request.files:
+        return jsonify({
+            "ok": False,
+            "error": "MISSING_CSV_FILE",
+            "message": "กรุณาแนบไฟล์ CSV ในฟิลด์ 'file'"
+        }), 400
+
+    uploaded = request.files["file"]
+    if not uploaded.filename or not uploaded.filename.lower().endswith(".csv"):
+        return jsonify({
+            "ok": False,
+            "error": "INVALID_FILE_TYPE",
+            "message": "รองรับเฉพาะไฟล์นามสกุล .csv เท่านั้น"
+        }), 400
+
+    update_existing = str(request.form.get("update_existing", "true")).strip().lower() != "false"
+    backup_first = str(request.form.get("backup_first", "true")).strip().lower() != "false"
+
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp:
+            tmp_path = tmp.name
+            uploaded.save(tmp_path)
+
+        summary = _raw_load_csv_to_analytics(
+            csv_path=tmp_path,
+            backup_first=backup_first,
+            update_existing=update_existing,
+        )
+        log_event(
+            "csv-loader",
+            "CSV_IMPORT",
+            f"file={uploaded.filename} imported={summary.get('imported', 0)} skipped={summary.get('skipped', 0)}"
+        )
+        return jsonify({
+            "ok": True,
+            "data": summary
+        }), 200
+    except Exception as exc:
+        log_event(
+            "csv-loader",
+            "CSV_IMPORT_ERROR",
+            f"file={uploaded.filename} error={str(exc)[:120]}"
+        )
+        return jsonify({
+            "ok": False,
+            "error": str(exc)
+        }), 500
+    finally:
+        if tmp_path:
+            Path(tmp_path).unlink(missing_ok=True)
+
+
 @app.route("/api/nodes", methods=["GET", "POST"])
 @limiter.exempt
 def api_nodes():
@@ -855,6 +930,7 @@ def admin():
             "/health",
             "/api/status",
             "/api/youtube",
+            "/api/analytics/import-csv",
             "/api/nodes",
             "/api/nodes/check",
             "/api/events",
@@ -875,6 +951,7 @@ def admin_deep():
 
     required_files = [
         "server.py",
+        "csv_loader.py",
         "ARUN_STATUS.json",
         "Procfile",
         "requirements.txt"
