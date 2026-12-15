@@ -36,6 +36,12 @@ try:
 except ImportError:
     pass
 
+try:
+    from ai_routes import ai_bp
+    app.register_blueprint(ai_bp)
+except Exception as e:
+    print(f"[AI_ROUTES] Warning: {e}")
+
 
 @app.after_request
 def add_cors_headers(response):
@@ -589,7 +595,7 @@ def api_nodes():
         new_name = str(payload.get("name") or prev_node.get("name") or node_id).strip()
         new_role = str(payload.get("role") or prev_node.get("role") or "Connected System").strip()
         new_url = str(payload.get("url") if payload.get("url") is not None else prev_node.get("url", "")).strip()
-        new_note = str(payload.get("note") if payload.get("note") is settled else (payload.get("note") if payload.get("note") is not None else prev_node.get("note", ""))).strip()
+        new_note = str(payload.get("note") if payload.get("note") is not None else prev_node.get("note", "")).strip()
 
         updated = {
             "name": new_name,
