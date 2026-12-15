@@ -1,14 +1,18 @@
 # youtube_sync.py - โดย อารัญ คหาปนะ
-# ซิงก์ยอด YouTube Subs / Views / Videos แบบอัปเกรด (มี fallback อ่านข้อมูลสำรองในโปรเจกต์)
+# ซิงก์ยอด YouTube Subs / Views / Videos แบบอัปเกรด (มี fallback อ่านข้อมูลสำรองในโปรเจกต์ + SQLite DB)
 
 import json
 import os
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
 import requests
-
 from hub_client import report_node
 from quota_manager import get_cached_data, save_cache
 
 YOUTUBE_CHANNELS_URL = "https://www.googleapis.com/youtube/v3/channels"
+DB_PATH = Path(os.getenv("YOUTUBE_DB_PATH") or "youtube_analytics.db")
+
 FALLBACK_JSON_FILES = (
     "CLOUD_SYNC_LOG_V31.json",
     "ARUN_STATUS.json",
@@ -19,7 +23,6 @@ FALLBACK_JSON_FILES = (
 def _normalize_stats(raw: dict | None) -> dict:
     if not isinstance(raw, dict):
         return {"subs": 0, "views": 0, "videos": 0}
-
     nested = raw.get("youtube") if isinstance(raw.get("youtube"), dict) else raw
     subs = int(
         nested.get("subs", nested.get("subscribers", nested.get("subscriberCount", 0)))
@@ -61,6 +64,105 @@ def _read_local_fallback_stats() -> dict:
     return {"subs": 0, "views": 0, "videos": 0}
 
 
+def _read_db_fallback_stats(db_path: Path = DB_PATH) -> dict:
+    """อ่านสถิติช่องสำรองจาก youtube_analytics.db หากมี"""
+    if not db_path.exists():
+        return {"subs": 0, "views": 0, "videos": 0}
+
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=5)
+        tables = {
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+
+        if "channel_snapshots" in tables:
+            row = conn.execute(
+                """
+                SELECT subs, views, videos
+                FROM channel_snapshots
+                ORDER BY id DESC
+                LIMIT 1
+                """
+            ).fetchone()
+            if row:
+                snap = {
+                    "subs": int(row[0] or 0),
+                    "views": int(row[1] or 0),
+                    "videos": int(row[2] or 0),
+                }
+                if _has_any_stats(snap):
+                    return snap
+
+        if "analytics_data" in tables:
+            row = conn.execute(
+                """
+                SELECT COALESCE(SUM(views), 0), COUNT(DISTINCT video_id)
+                FROM analytics_data
+                """
+            ).fetchone()
+            if row:
+                derived = {
+                    "subs": 0,
+                    "views": int(row[0] or 0),
+                    "videos": int(row[1] or 0),
+                }
+                if _has_any_stats(derived):
+                    return derived
+    except Exception:
+        return {"subs": 0, "views": 0, "videos": 0}
+    finally:
+        if conn:
+            conn.close()
+
+    return {"subs": 0, "views": 0, "videos": 0}
+
+
+def _record_channel_snapshot(data: dict, source: str, db_path: Path = DB_PATH) -> None:
+    """บันทึก snapshot สถิติช่องลง youtube_analytics.db แบบปลอดภัย"""
+    if not _has_any_stats(data):
+        return
+
+    conn = None
+    try:
+        conn = sqlite3.connect(str(db_path), timeout=5)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS channel_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                subs INTEGER NOT NULL DEFAULT 0,
+                views INTEGER NOT NULL DEFAULT 0,
+                videos INTEGER NOT NULL DEFAULT 0,
+                source TEXT NOT NULL DEFAULT '',
+                recorded_at TEXT NOT NULL
+            )
+            """
+        )
+        now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        conn.execute(
+            """
+            INSERT INTO channel_snapshots (subs, views, videos, source, recorded_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                int(data.get("subs", 0) or 0),
+                int(data.get("views", 0) or 0),
+                int(data.get("videos", 0) or 0),
+                source,
+                now_iso,
+            ),
+        )
+        conn.commit()
+    except Exception as exc:
+        print(f"[youtube_sync] บันทึก snapshot ลง DB ไม่สำเร็จ: {exc}")
+    finally:
+        if conn:
+            conn.close()
+
+
 def _notify_hub(status: str, note: str) -> None:
     try:
         report_node(
@@ -89,11 +191,14 @@ def sync_youtube(force_refresh: bool = False) -> dict:
 
     if not api_key or not channel_id:
         fallback = _read_local_fallback_stats()
+        if not _has_any_stats(fallback):
+            fallback = _read_db_fallback_stats()
         if _has_any_stats(fallback):
             save_cache(fallback)
+            _record_channel_snapshot(fallback, source="fallback_no_api_key")
             _notify_hub(
                 "ONLINE",
-                f"Local fallback · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
+                f"Fallback active · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
             )
             return fallback
 
@@ -126,6 +231,7 @@ def sync_youtube(force_refresh: bool = False) -> dict:
 
         if _has_any_stats(data):
             save_cache(data)
+            _record_channel_snapshot(data, source="youtube_api")
             _notify_hub(
                 "ONLINE",
                 f"Live API · Subs={data['subs']} Views={data['views']} Videos={data['videos']}",
@@ -133,6 +239,8 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             return data
 
         fallback = _read_local_fallback_stats()
+        if not _has_any_stats(fallback):
+            fallback = _read_db_fallback_stats()
         if _has_any_stats(fallback):
             save_cache(fallback)
             _notify_hub(
@@ -155,11 +263,13 @@ def sync_youtube(force_refresh: bool = False) -> dict:
             return cached
 
         fallback = _read_local_fallback_stats()
+        if not _has_any_stats(fallback):
+            fallback = _read_db_fallback_stats()
         if _has_any_stats(fallback):
             save_cache(fallback)
             _notify_hub(
                 "ONLINE",
-                f"Local fallback used · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
+                f"Fallback used · Subs={fallback['subs']} Views={fallback['views']} Videos={fallback['videos']}",
             )
             return fallback
 
