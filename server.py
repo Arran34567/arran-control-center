@@ -482,8 +482,9 @@ button{
 }
 button.sec{ background:#334155; color:#e2e8f0; }
 button.sky{ background:#0284c7; color:#f8fafc; }
-#ai-meta{ font-size:13px; color:#94a3b8; margin-top:8px; }
-#ai-reply{
+button.amber{ background:#f59e0b; color:#0b0f19; }
+#ai-meta, #grid-meta{ font-size:13px; color:#94a3b8; margin-top:8px; }
+#ai-reply, #grid-reply{
     margin-top:10px;
     background:#0b0f19;
     border:1px solid #1e293b;
@@ -510,6 +511,33 @@ button.sky{ background:#0284c7; color:#f8fafc; }
 <a href="/api/youtube">/api/youtube</a>
 <a href="/admin">/admin</a>
 <a href="/admin/deep">/admin/deep</a>
+
+<div class="ai-box">
+  <h3>🏝️ PHUKET GRID COMMAND (H1 / H2 / H3)</h3>
+  <div class="btn-row" style="margin-top:0; margin-bottom:10px;">
+    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h1', 'Eco mode 26C · Villa H1')">H1: Villa Prime</button>
+    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h2', 'Cliff watch active · H2')">H2: Kata Cliff</button>
+    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h3', 'Peak load monitoring · H3')">H3: Rawai Base</button>
+  </div>
+  <div class="ai-controls">
+    <select id="grid-node">
+      <option value="phuket-h1">phuket-h1 (Phuket Villa Prime)</option>
+      <option value="phuket-h2">phuket-h2 (Kata Cliff House)</option>
+      <option value="phuket-h3">phuket-h3 (Rawai Empire Base)</option>
+    </select>
+    <select id="grid-status">
+      <option value="ONLINE">ONLINE</option>
+      <option value="ALERT">ALERT</option>
+      <option value="OFFLINE">OFFLINE</option>
+    </select>
+  </div>
+  <div class="ai-controls">
+    <input type="text" id="grid-note" placeholder="พิมพ์คำสั่งหรือหมายเหตุโหนดภูเก็ต เช่น Eco mode 26C">
+    <button type="button" class="amber" onclick="sendGridCommand()">ส่งคำสั่งโหนดภูเก็ต</button>
+  </div>
+  <div id="grid-meta">สถานะคำสั่งโหนด: พร้อมใช้งาน</div>
+  <div id="grid-reply">เลือกโหนด H1 / H2 / H3 แล้วกดส่งคำสั่งได้เลยครับ</div>
+</div>
 
 <div class="ai-box">
   <h3>🤖 ARAN AI ASSISTANT (GEMINI)</h3>
@@ -551,6 +579,51 @@ keyInput.addEventListener("input", () => {
 storeInput.addEventListener("input", () => {
   localStorage.setItem("arran_gemini_store", storeInput.value.trim());
 });
+
+function selectPhuketNode(nodeId, defaultNote) {
+  document.getElementById("grid-node").value = nodeId;
+  const noteEl = document.getElementById("grid-note");
+  if (!noteEl.value.trim()) {
+    noteEl.value = defaultNote;
+  }
+  document.getElementById("grid-meta").textContent = "เลือกโหนด: " + nodeId;
+}
+
+async function sendGridCommand() {
+  const nodeId = document.getElementById("grid-node").value;
+  const statusVal = document.getElementById("grid-status").value;
+  const noteVal = document.getElementById("grid-note").value.trim();
+  const meta = document.getElementById("grid-meta");
+  const reply = document.getElementById("grid-reply");
+
+  if (!noteVal) {
+    reply.textContent = "กรุณาพิมพ์คำสั่งหรือหมายเหตุก่อนส่งคำสั่งโหนดภูเก็ตครับ";
+    return;
+  }
+
+  meta.textContent = "⏳ กำลังส่งคำสั่งไปที่ " + nodeId + "...";
+  try {
+    const res = await fetch("/api/grid-command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: nodeId,
+        status: statusVal,
+        note: noteVal
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      meta.textContent = "⚠️ ส่งคำสั่งไม่สำเร็จ: " + (data.error || res.status);
+      reply.textContent = JSON.stringify(data, null, 2);
+      return;
+    }
+    meta.textContent = "✅ อัปเดต " + nodeId + " เป็น " + statusVal + " เรียบร้อยแล้ว";
+    reply.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
+  }
+}
 
 async function createStore() {
   const meta = document.getElementById("ai-meta");
