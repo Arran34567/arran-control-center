@@ -606,7 +606,7 @@ const PHUKET_DEFAULT_NOTES = {
   "phuket-h3": "Guests: 6 · Power: 95% · Temp: 28°C · Rawai Base"
 };
 
-function selectPhuketNode(nodeId, defaultNote, forceNote) {
+function selectPhuketNode(nodeId, defaultNote, forceNote = true) {
   const presetNote = defaultNote || PHUKET_DEFAULT_NOTES[nodeId] || "";
   const nodeSel = document.getElementById("grid-node");
   const noteEl = document.getElementById("grid-note");
