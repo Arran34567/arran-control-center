@@ -520,7 +520,7 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
     <button type="button" class="sec" onclick="selectPhuketNode('phuket-h3', 'Guests: 6 · Power: 95% · Temp: 28°C · Rawai Base')">H3: Rawai Base</button>
   </div>
   <div class="ai-controls">
-    <select id="grid-node" onchange="selectPhuketNode(this.value, true)">
+    <select id="grid-node" onchange="selectPhuketNode(this.value, '', true)">
       <option value="phuket-h1">phuket-h1 (Phuket Villa Prime)</option>
       <option value="phuket-h2">phuket-h2 (Kata Cliff House)</option>
       <option value="phuket-h3">phuket-h3 (Rawai Empire Base)</option>
@@ -534,6 +534,9 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
   <div class="ai-controls">
     <input type="text" id="grid-note" placeholder="พิมพ์คำสั่งหรือหมายเหตุโหนดภูเก็ต เช่น Eco mode 26C">
     <button type="button" class="amber" onclick="sendGridCommand()">ส่งคำสั่งโหนดภูเก็ต</button>
+  </div>
+  <div class="btn-row">
+    <button type="button" class="sky" onclick="fetchRecentEvents()">ดู Event ล่าสุด</button>
   </div>
   <div id="grid-meta">สถานะคำสั่งโหนด: พร้อมใช้งาน</div>
   <div id="grid-reply">เลือกโหนด H1 / H2 / H3 แล้วกดส่งคำสั่งได้เลยครับ</div>
@@ -633,6 +636,29 @@ async function sendGridCommand() {
     reply.textContent = JSON.stringify(data, null, 2);
   } catch (e) {
     meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
+  }
+}
+
+async function fetchRecentEvents() {
+  const meta = document.getElementById("grid-meta");
+  const reply = document.getElementById("grid-reply");
+  meta.textContent = "⏳ กำลังดึง Event ล่าสุดจาก /api/events...";
+  try {
+    const res = await fetch("/api/events");
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      meta.textContent = "⚠️ ดึง Event ไม่สำเร็จ: " + (data.error || res.status);
+      reply.textContent = JSON.stringify(data, null, 2);
+      return;
+    }
+    const events = Array.isArray(data.events) ? data.events.slice(0, 10) : [];
+    meta.textContent = `✅ โหลด Event ล่าสุดสำเร็จ (${events.length} รายการ)`;
+    reply.textContent = events.length
+      ? events.map(ev => `[${ev.created_at}] ${ev.node_id} · ${ev.event_type} · ${ev.detail}`).join("\n")
+      : "ยังไม่มี Event ในระบบครับ";
+  } catch (e) {
+    meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
+    reply.textContent = String(e);
   }
 }
 
