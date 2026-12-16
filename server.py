@@ -515,12 +515,12 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
 <div class="ai-box">
   <h3>🏝️ PHUKET GRID COMMAND (H1 / H2 / H3)</h3>
   <div class="btn-row" style="margin-top:0; margin-bottom:10px;">
-    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h1', 'Eco mode 26C · Villa H1')">H1: Villa Prime</button>
-    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h2', 'Cliff watch active · H2')">H2: Kata Cliff</button>
-    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h3', 'Peak load monitoring · H3')">H3: Rawai Base</button>
+    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h1', 'Guests: 4 · Power: 98% · Temp: 27°C · Villa Prime')">H1: Villa Prime</button>
+    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h2', 'Guests: 2 · Power: 100% · Temp: 26°C · Kata Cliff')">H2: Kata Cliff</button>
+    <button type="button" class="sec" onclick="selectPhuketNode('phuket-h3', 'Guests: 6 · Power: 95% · Temp: 28°C · Rawai Base')">H3: Rawai Base</button>
   </div>
   <div class="ai-controls">
-    <select id="grid-node">
+    <select id="grid-node" onchange="selectPhuketNode(this.value, true)">
       <option value="phuket-h1">phuket-h1 (Phuket Villa Prime)</option>
       <option value="phuket-h2">phuket-h2 (Kata Cliff House)</option>
       <option value="phuket-h3">phuket-h3 (Rawai Empire Base)</option>
@@ -580,14 +580,25 @@ storeInput.addEventListener("input", () => {
   localStorage.setItem("arran_gemini_store", storeInput.value.trim());
 });
 
-function selectPhuketNode(nodeId, defaultNote) {
+const PHUKET_DEFAULT_NOTES = {
+  "phuket-h1": "Guests: 4 · Power: 98% · Temp: 27°C · Villa Prime",
+  "phuket-h2": "Guests: 2 · Power: 100% · Temp: 26°C · Kata Cliff",
+  "phuket-h3": "Guests: 6 · Power: 95% · Temp: 28°C · Rawai Base"
+};
+
+function selectPhuketNode(nodeId, defaultNote, forceNote = true) {
+  const presetNote = defaultNote || PHUKET_DEFAULT_NOTES[nodeId] || "";
   document.getElementById("grid-node").value = nodeId;
   const noteEl = document.getElementById("grid-note");
-  if (!noteEl.value.trim()) {
-    noteEl.value = defaultNote;
+  if (noteEl && (forceNote || !noteEl.value.trim())) {
+    noteEl.value = presetNote;
   }
-  document.getElementById("grid-meta").textContent = "เลือกโหนด: " + nodeId;
+  document.getElementById("grid-meta").textContent = "สถานะคำสั่งโหนด: เลือก " + nodeId + " พร้อมส่งคำสั่ง";
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  selectPhuketNode("phuket-h1", PHUKET_DEFAULT_NOTES["phuket-h1"], false);
+});
 
 async function sendGridCommand() {
   const nodeId = document.getElementById("grid-node").value;
