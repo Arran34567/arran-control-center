@@ -918,6 +918,118 @@ document.addEventListener("click", async function (e) {
   else if (t.includes("ส่งคำสั่งโหนดภูเก็ต")) { e.preventDefault(); await fire(id, (stEl && stEl.value) || "ONLINE", (noteEl && noteEl.value.trim()) || "Command"); }
 }, true);
 </script>
+<script>
+document.addEventListener("click", async function (e) {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+
+  const t = (btn.textContent || "").replace(/\s+/g, " ").trim();
+  const meta = document.getElementById("ai-meta");
+  const reply = document.getElementById("ai-reply");
+  const keyEl = document.getElementById("api-key");
+  const modelEl = document.getElementById("ai-model");
+  const storeEl = document.getElementById("store-name");
+  const promptEl = document.getElementById("ai-prompt");
+
+  function getHeaders(isJson = true) {
+    const h = {};
+    if (isJson) h["Content-Type"] = "application/json";
+    const k = (keyEl && keyEl.value ? keyEl.value : "").trim();
+    if (k) h["X-API-Key"] = k;
+    return h;
+  }
+
+  async function readJsonSafe(res) {
+    const raw = await res.text();
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return { raw: raw };
+    }
+  }
+
+  if (t.includes("เช็กสถานะ / โควตา")) {
+    e.preventDefault();
+    if (meta) meta.textContent = "⏳ กำลังเช็กสถานะ AI / โควตา...";
+    if (reply) reply.textContent = "⏳ กำลังเรียก /api/ai/status ...";
+    try {
+      const res = await fetch("/api/ai/status", { headers: getHeaders(false) });
+      const data = await readJsonSafe(res);
+      if (meta) meta.textContent = (res.ok && data.ok !== false ? "✅ " : "⚠️ ") + "สถานะ AI (HTTP " + res.status + ")";
+      if (reply) reply.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      if (meta) meta.textContent = "❌ เชื่อมต่อ /api/ai/status ไม่ได้";
+      if (reply) reply.textContent = String(err);
+    }
+    return;
+  }
+
+  if (t.includes("สร้าง Store")) {
+    e.preventDefault();
+    if (meta) meta.textContent = "⏳ กำลังสร้าง Store...";
+    if (reply) reply.textContent = "⏳ กำลังเรียก /api/ai/file-search/stores ...";
+    try {
+      const res = await fetch("/api/ai/file-search/stores", {
+        method: "POST",
+        headers: getHeaders(true),
+        body: JSON.stringify({
+          display_name: "arran-knowledge-store",
+          embedding_model: "models/gemini-embedding-2"
+        })
+      });
+      const data = await readJsonSafe(res);
+      if (data && data.store_name && storeEl) {
+        storeEl.value = data.store_name;
+        try { localStorage.setItem("arran_gemini_store", data.store_name); } catch (_) {}
+      }
+      if (meta) meta.textContent = (res.ok && data.ok !== false ? "✅ " : "⚠️ ") + "สร้าง Store (HTTP " + res.status + ")";
+      if (reply) reply.textContent = JSON.stringify(data, null, 2);
+    } catch (err) {
+      if (meta) meta.textContent = "❌ สร้าง Store ไม่สำเร็จ";
+      if (reply) reply.textContent = String(err);
+    }
+    return;
+  }
+
+  if (t.includes("ส่งคำสั่ง Gemini")) {
+    e.preventDefault();
+    const msg = (promptEl && promptEl.value ? promptEl.value : "").trim();
+    if (!msg) {
+      if (reply) reply.textContent = "กรุณาพิมพ์ข้อความในช่องคำสั่ง Gemini ก่อนครับ";
+      return;
+    }
+    const mdl = (modelEl && modelEl.value) || "gemini-3.5-flash-lite";
+    const stName = (storeEl && storeEl.value ? storeEl.value : "").trim();
+    if (meta) meta.textContent = "⏳ กำลังส่งคำสั่งไปที่ " + mdl + "...";
+    if (reply) reply.textContent = "⏳ กำลังรอคำตอบจาก /api/ai/chat ...";
+    try {
+      const payload = {
+        message: msg,
+        model: mdl,
+        gemini_model: mdl,
+        provider: "gemini",
+        include_nodes: true
+      };
+      if (stName) {
+        payload.store_name = stName;
+        payload.store_names = [stName];
+      }
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: getHeaders(true),
+        body: JSON.stringify(payload)
+      });
+      const data = await readJsonSafe(res);
+      if (meta) meta.textContent = (res.ok && data.ok !== false ? "✅ " : "⚠️ ") + "Gemini (HTTP " + res.status + ")";
+      if (reply) reply.textContent = data.reply || data.answer || data.text || JSON.stringify(data, null, 2);
+    } catch (err) {
+      if (meta) meta.textContent = "❌ ส่งคำสั่ง Gemini ไม่สำเร็จ";
+      if (reply) reply.textContent = String(err);
+    }
+    return;
+  }
+}, true);
+</script>
 </body>
 </html>
 """
