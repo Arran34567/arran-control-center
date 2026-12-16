@@ -16,7 +16,12 @@ ai_bp = Blueprint("ai_bp", __name__)
 _quota_lock = threading.Lock()
 _quota_state = {"day": "", "count": 0}
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_GEMINI_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview",
+]
 
 
 def _get_service_api_key() -> str:
@@ -65,7 +70,8 @@ def _get_gemini_client():
 
 def _resolve_gemini_model(raw_model: str | None) -> str:
     candidate = (raw_model or os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
-    if not candidate or candidate.startswith("gpt-") or candidate == "gemini-4-hydrogen":
+    deprecated = {"", "gemini-4-hydrogen", "gemini-2.5-flash", "gemini-2.5-pro"}
+    if candidate in deprecated or candidate.startswith("gpt-"):
         return DEFAULT_GEMINI_MODEL
     return candidate
 
@@ -120,7 +126,7 @@ def _query_gemini_chat(
     system_instruction: str,
     store_names: list[str] | None = None,
     metadata_filter: str | None = None,
-) -> tuple[str, list[dict]]:
+) -> tuple[str, list[dict], str]:
     tools = []
     if store_names:
         tool_cfg = types.FileSearch(
@@ -133,14 +139,25 @@ def _query_gemini_chat(
         system_instruction=system_instruction,
         tools=tools if tools else None,
     )
-    response = client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=config,
-    )
-    reply_text = getattr(response, "text", None) or ""
-    citations = _extract_grounding_citations(response) if store_names else []
-    return reply_text, citations
+
+    models_to_try = [model] + [m for m in FALLBACK_GEMINI_MODELS if m != model]
+    last_err = None
+    for candidate_model in models_to_try:
+        try:
+            response = client.models.generate_content(
+                model=candidate_model,
+                contents=prompt,
+                config=config,
+            )
+            reply_text = getattr(response, "text", None) or ""
+            citations = _extract_grounding_citations(response) if store_names else []
+            return reply_text, citations, candidate_model
+        except Exception as exc:
+            last_err = exc
+            if "404" in str(exc) or "NOT_FOUND" in str(exc):
+                continue
+            raise
+    raise last_err
 
 
 def _query_gemini_file_search(
@@ -150,7 +167,7 @@ def _query_gemini_file_search(
     store_names: list[str],
     metadata_filter: str | None = None,
 ) -> tuple[str, list[dict]]:
-    return _query_gemini_chat(
+    reply_text, citations, _ = _query_gemini_chat(
         client=client,
         model=model,
         prompt=prompt,
@@ -161,6 +178,7 @@ def _query_gemini_file_search(
         store_names=store_names,
         metadata_filter=metadata_filter,
     )
+    return reply_text, citations
 
 
 @ai_bp.route("/api/ai/status", methods=["GET"])
@@ -239,7 +257,7 @@ def ai_chat():
             gem_instructions = f"{gem_instructions}\nใช้ข้อมูลจากบริบทที่ตรงกับตัวกรอง {metadata_filter} เป็นหลัก"
 
         try:
-            reply_text, citations = _query_gemini_chat(
+            reply_text, citations, actual_model = _query_gemini_chat(
                 client=gem_client,
                 model=gemini_model,
                 prompt=prompt,
@@ -250,7 +268,7 @@ def ai_chat():
             payload = {
                 "ok": True,
                 "provider": "gemini_file_search" if store_names else "gemini",
-                "model": gemini_model,
+                "model": actual_model,
                 "reply": reply_text,
                 "daily_used": used,
                 "daily_limit": limit,
