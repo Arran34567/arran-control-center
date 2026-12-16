@@ -537,9 +537,16 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
   </div>
   <div class="btn-row">
     <button type="button" class="sky" onclick="fetchRecentEvents()">ดู Event ล่าสุด</button>
+    <button type="button" class="sec" onclick="loadPhuketLiveStatus()">รีเฟรชสถานะ H1–H3</button>
+    <button type="button" class="sec" onclick="quickFirePhuketStatus('ONLINE')">ยิง ONLINE</button>
+    <button type="button" class="amber" onclick="quickFirePhuketStatus('ALERT')">ยิง ALERT</button>
+    <button type="button" class="sec" onclick="quickFirePhuketStatus('OFFLINE')">ยิง OFFLINE</button>
   </div>
   <div id="grid-meta">สถานะคำสั่งโหนด: พร้อมใช้งาน</div>
   <div id="grid-reply">เลือกโหนด H1 / H2 / H3 แล้วกดส่งคำสั่งได้เลยครับ</div>
+  <div id="phuket-live-box" style="margin-top:10px; background:#0b0f19; border:1px solid #334155; border-radius:8px; padding:10px; font-size:13px;">
+    กำลังโหลดสถานะสด H1 / H2 / H3...
+  </div>
 </div>
 
 <div class="ai-box">
@@ -599,10 +606,6 @@ function selectPhuketNode(nodeId, defaultNote, forceNote = true) {
   document.getElementById("grid-meta").textContent = "สถานะคำสั่งโหนด: เลือก " + nodeId + " พร้อมส่งคำสั่ง";
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-  selectPhuketNode("phuket-h1", PHUKET_DEFAULT_NOTES["phuket-h1"], false);
-});
-
 async function sendGridCommand() {
   const nodeId = document.getElementById("grid-node").value;
   const statusVal = document.getElementById("grid-status").value;
@@ -634,6 +637,7 @@ async function sendGridCommand() {
     }
     meta.textContent = "✅ อัปเดต " + nodeId + " เป็น " + statusVal + " เรียบร้อยแล้ว";
     reply.textContent = JSON.stringify(data, null, 2);
+    await loadPhuketLiveStatus();
   } catch (e) {
     meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
   }
@@ -661,6 +665,44 @@ async function fetchRecentEvents() {
     reply.textContent = String(e);
   }
 }
+
+async function loadPhuketLiveStatus() {
+  const box = document.getElementById("phuket-live-box");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/nodes");
+    const data = await res.json();
+    if (!res.ok || !data.ok || !data.nodes) {
+      box.textContent = "ไม่สามารถดึงสถานะโหนดจาก /api/nodes ได้";
+      return;
+    }
+    const targetIds = ["phuket-h1", "phuket-h2", "phuket-h3"];
+    box.innerHTML = targetIds.map((id) => {
+      const node = data.nodes[id] || {};
+      const st = node.status || "ONLINE";
+      const note = node.note || "-";
+      const color = st === "ONLINE" ? "#22c55e" : (st === "ALERT" ? "#f59e0b" : "#ef4444");
+      return `<div style="padding:4px 0; border-bottom:1px solid #1e293b;">
+        <strong>${id}</strong> · <span style="color:${color}; font-weight:bold;">${st}</span> · <span>${note}</span>
+      </div>`;
+    }).join("");
+  } catch (err) {
+    box.textContent = "โหลดสถานะโหนดไม่สำเร็จ: " + err;
+  }
+}
+
+async function quickFirePhuketStatus(targetStatus) {
+  const statusEl = document.getElementById("grid-status");
+  if (statusEl) {
+    statusEl.value = targetStatus;
+  }
+  await sendGridCommand();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  selectPhuketNode("phuket-h1", PHUKET_DEFAULT_NOTES["phuket-h1"], false);
+  loadPhuketLiveStatus();
+});
 
 async function createStore() {
   const meta = document.getElementById("ai-meta");
