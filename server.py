@@ -864,6 +864,60 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 <script src="/static/phuket-mobile.js"></script>
+<script>
+window.addEventListener("load", async function () {
+  const box = document.getElementById("phuket-live-box");
+  if (box) {
+    try {
+      const r = await fetch("/api/nodes", { cache: "no-store" });
+      const d = await r.json();
+      if (d && d.nodes) {
+        box.innerHTML = ["phuket-h1", "phuket-h2", "phuket-h3"].map(function (id) {
+          const n = d.nodes[id] || {};
+          return "<div><b>" + id + "</b>: " + (n.status || "ONLINE") + " — " + (n.note || "-") + "</div>";
+        }).join("");
+      }
+    } catch (e) {
+      box.textContent = "Error: " + e.message;
+    }
+  }
+});
+document.addEventListener("click", async function (e) {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const t = (b.textContent || "").trim();
+  const id = (document.getElementById("grid-node") && document.getElementById("grid-node").value) || "phuket-h1";
+  const stEl = document.getElementById("grid-status");
+  const noteEl = document.getElementById("grid-note");
+  const meta = document.getElementById("grid-meta");
+  const reply = document.getElementById("grid-reply");
+
+  async function fire(nodeId, st, nt) {
+    if (meta) meta.textContent = "⏳ ส่ง " + nodeId + " -> " + st;
+    const r = await fetch("/api/grid-command", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: nodeId, status: st, note: nt })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (reply) reply.textContent = JSON.stringify(j, null, 2);
+    if (meta) meta.textContent = j.ok ? ("✅ " + nodeId + " -> " + st) : ("⚠️ " + (j.error || r.status));
+    window.dispatchEvent(new Event("load"));
+  }
+
+  if (t.includes("รีเฟรชสถานะ H1–H3")) { e.preventDefault(); await window.dispatchEvent(new Event("load")); }
+  else if (t.includes("ดู Event ล่าสุด")) {
+    e.preventDefault();
+    const r = await fetch("/api/events", { cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    if (reply) reply.textContent = JSON.stringify((j.events || []).slice(0, 10), null, 2);
+  }
+  else if (t.includes("ยิง ONLINE")) { e.preventDefault(); if (stEl) stEl.value = "ONLINE"; await fire(id, "ONLINE", (noteEl && noteEl.value.trim()) || "Quick ONLINE"); }
+  else if (t.includes("ยิง ALERT")) { e.preventDefault(); if (stEl) stEl.value = "ALERT"; await fire(id, "ALERT", (noteEl && noteEl.value.trim()) || "Quick ALERT"); }
+  else if (t.includes("ยิง OFFLINE")) { e.preventDefault(); if (stEl) stEl.value = "OFFLINE"; await fire(id, "OFFLINE", (noteEl && noteEl.value.trim()) || "Quick OFFLINE"); }
+  else if (t.includes("ส่งคำสั่งโหนดภูเก็ต")) { e.preventDefault(); await fire(id, (stEl && stEl.value) || "ONLINE", (noteEl && noteEl.value.trim()) || "Command"); }
+}, true);
+</script>
 </body>
 </html>
 """
