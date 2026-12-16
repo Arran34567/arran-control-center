@@ -278,6 +278,14 @@ def make_nodes_registry():
             "note": "Electronic / Cinematic Single · FIRST LIGHT",
             "last_seen": now_iso
         },
+        "quota-manager": {
+            "name": "AI Quota & Usage Guard",
+            "role": "Gemini Quota Monitor",
+            "url": "https://arran-v14.onrender.com/api/ai/status",
+            "status": "ONLINE",
+            "note": "Daily quota & usage tracker active",
+            "last_seen": now_iso
+        },
         "phuket-h1": {
             "name": "Phuket Villa Prime (H1)",
             "role": "Phuket Grid · Villa",
@@ -573,7 +581,7 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
     <input type="file" id="store-file" accept=".txt,.md,.csv,.json,.pdf,.html,.log">
     <button type="button" class="sky" onclick="uploadToStore()">อัปโหลดเข้า Store</button>
   </div>
-  <textarea id="ai-prompt" placeholder="พิมพ์คำสั่งหรือถามสถานะระบบ 14 โหนดได้เลย..."></textarea>
+  <textarea id="ai-prompt" placeholder="พิมพ์คำสั่งหรือถามสถานะระบบ 15 โหนดได้เลย..."></textarea>
   <div class="btn-row">
     <button type="button" onclick="sendAi()">ส่งคำสั่ง Gemini</button>
     <button type="button" class="sec" onclick="checkAiStatus()">เช็กสถานะ / โควตา</button>
