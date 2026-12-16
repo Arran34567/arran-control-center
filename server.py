@@ -457,7 +457,7 @@ a{ color:#38bdf8; display:inline-block; margin:4px 8px 4px 0; text-decoration:no
     border-top:1px solid #334155;
 }
 .ai-box h3{ margin:0 0 10px 0; color:#38bdf8; }
-.ai-controls{ display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+.ai-controls{ display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap; align-items:center; }
 input, select, textarea{
     background:#0b0f19;
     color:#e2e8f0;
@@ -467,7 +467,8 @@ input, select, textarea{
     font-family:inherit;
     font-size:14px;
 }
-input{ flex:1; min-width:160px; }
+input[type="text"], input[type="password"]{ flex:1; min-width:160px; }
+input[type="file"]{ flex:1; min-width:180px; padding:8px; }
 textarea{ width:100%; box-sizing:border-box; resize:vertical; min-height:70px; }
 .btn-row{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
 button{
@@ -525,8 +526,8 @@ button.sky{ background:#0284c7; color:#f8fafc; }
     <button type="button" class="sky" onclick="createStore()">สร้าง Store</button>
   </div>
   <div class="ai-controls">
-    <input type="file" id="store-file">
-    <button type="button" class="sec" onclick="uploadToStore()">อัปโหลดเข้า Store</button>
+    <input type="file" id="store-file" accept=".txt,.md,.csv,.json,.pdf,.html,.log">
+    <button type="button" class="sky" onclick="uploadToStore()">อัปโหลดเข้า Store</button>
   </div>
   <textarea id="ai-prompt" placeholder="พิมพ์คำสั่งหรือถามสถานะระบบ 14 โหนดได้เลย..."></textarea>
   <div class="btn-row">
