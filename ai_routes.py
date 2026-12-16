@@ -16,6 +16,8 @@ ai_bp = Blueprint("ai_bp", __name__)
 _quota_lock = threading.Lock()
 _quota_state = {"day": "", "count": 0}
 
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+
 
 def _get_service_api_key() -> str:
     return (
@@ -61,6 +63,13 @@ def _get_gemini_client():
     return genai.Client(api_key=api_key)
 
 
+def _resolve_gemini_model(raw_model: str | None) -> str:
+    candidate = (raw_model or os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL).strip()
+    if not candidate or candidate.startswith("gpt-") or candidate == "gemini-4-hydrogen":
+        return DEFAULT_GEMINI_MODEL
+    return candidate
+
+
 def _get_nodes_summary(db_path: str = "nodes.db") -> str:
     if not os.path.exists(db_path):
         return "ไม่มีไฟล์ฐานข้อมูล nodes.db"
@@ -104,6 +113,36 @@ def _extract_grounding_citations(response) -> list[dict]:
     return citations
 
 
+def _query_gemini_chat(
+    client,
+    model: str,
+    prompt: str,
+    system_instruction: str,
+    store_names: list[str] | None = None,
+    metadata_filter: str | None = None,
+) -> tuple[str, list[dict]]:
+    tools = []
+    if store_names:
+        tool_cfg = types.FileSearch(
+            file_search_store_names=store_names,
+            metadata_filter=metadata_filter,
+        )
+        tools.append(types.Tool(file_search=tool_cfg))
+
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        tools=tools if tools else None,
+    )
+    response = client.models.generate_content(
+        model=model,
+        contents=prompt,
+        config=config,
+    )
+    reply_text = getattr(response, "text", None) or ""
+    citations = _extract_grounding_citations(response) if store_names else []
+    return reply_text, citations
+
+
 def _query_gemini_file_search(
     client,
     model: str,
@@ -111,20 +150,17 @@ def _query_gemini_file_search(
     store_names: list[str],
     metadata_filter: str | None = None,
 ) -> tuple[str, list[dict]]:
-    tool_cfg = types.FileSearch(
-        file_search_store_names=store_names,
+    return _query_gemini_chat(
+        client=client,
+        model=model,
+        prompt=prompt,
+        system_instruction=(
+            "คุณคือผู้ช่วยประจำระบบ ARRAN CONTROL CENTER ตอบภาษาไทยให้กระชับ ชัดเจน "
+            "และอ้างอิงข้อมูลจากฐานความรู้ให้แม่นยำ"
+        ),
+        store_names=store_names,
         metadata_filter=metadata_filter,
     )
-    response = client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            tools=[types.Tool(file_search=tool_cfg)]
-        ),
-    )
-    reply_text = getattr(response, "text", None) or ""
-    citations = _extract_grounding_citations(response)
-    return reply_text, citations
 
 
 @ai_bp.route("/api/ai/status", methods=["GET"])
@@ -137,12 +173,13 @@ def ai_status():
     with _quota_lock:
         used = _quota_state["count"] if _quota_state["day"] == today else 0
 
+    gem_model = _resolve_gemini_model(None)
     return jsonify({
         "ok": True,
         "has_openai_key": bool(os.getenv("OPENAI_API_KEY", "").strip()),
         "has_gemini_key": bool((os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()),
-        "default_model": (os.getenv("OPENAI_MODEL") or "gpt-6.2-sol").strip(),
-        "default_gemini_model": (os.getenv("GEMINI_MODEL") or "gemini-4-hydrogen").strip(),
+        "default_model": gem_model,
+        "default_gemini_model": gem_model,
         "daily_used": used,
         "daily_limit": limit,
     }), 200
@@ -166,6 +203,8 @@ def ai_chat():
     include_nodes = bool(data.get("include_nodes", True))
     store_names = data.get("store_names") or ([data["store_name"]] if data.get("store_name") else [])
     metadata_filter = (data.get("metadata_filter") or "").strip() or None
+    provider_hint = (data.get("provider") or "").strip().lower()
+    raw_model = (data.get("gemini_model") or data.get("model") or "").strip()
 
     if not prompt:
         return jsonify({"ok": False, "error": "MISSING_MESSAGE", "message": "กรุณาส่งข้อความหรือคำสั่ง"}), 400
@@ -178,7 +217,14 @@ def ai_chat():
         nodes_ctx = _get_nodes_summary()
         instructions = f"{instructions}\n\nสถานะโหนดล่าสุด:\n{nodes_ctx}"
 
-    if store_names:
+    use_gemini = (
+        bool(store_names)
+        or provider_hint in ("gemini", "gemini_file_search", "google")
+        or raw_model.startswith("gemini")
+        or not raw_model.startswith("gpt-")
+    )
+
+    if use_gemini:
         gem_client = _get_gemini_client()
         if gem_client is None:
             return jsonify({
@@ -187,36 +233,39 @@ def ai_chat():
                 "message": "ยังไม่ได้ตั้งค่า GEMINI_API_KEY ใน Environment บน Render",
             }), 500
 
-        gemini_model = (data.get("gemini_model") or os.getenv("GEMINI_MODEL") or "gemini-4-hydrogen").strip()
+        gemini_model = _resolve_gemini_model(raw_model)
         gem_instructions = instructions
         if metadata_filter:
             gem_instructions = f"{gem_instructions}\nใช้ข้อมูลจากบริบทที่ตรงกับตัวกรอง {metadata_filter} เป็นหลัก"
 
         try:
-            reply_text, citations = _query_gemini_file_search(
+            reply_text, citations = _query_gemini_chat(
                 client=gem_client,
                 model=gemini_model,
-                prompt=f"{gem_instructions}\n\nคำถาม: {prompt}",
-                store_names=store_names,
+                prompt=prompt,
+                system_instruction=gem_instructions,
+                store_names=store_names or None,
                 metadata_filter=metadata_filter,
             )
-            return jsonify({
+            payload = {
                 "ok": True,
-                "provider": "gemini_file_search",
+                "provider": "gemini_file_search" if store_names else "gemini",
                 "model": gemini_model,
                 "reply": reply_text,
-                "citations": citations,
                 "daily_used": used,
                 "daily_limit": limit,
-            }), 200
+            }
+            if store_names:
+                payload["citations"] = citations
+            return jsonify(payload), 200
         except Exception as e:
             return jsonify({
                 "ok": False,
-                "error": "FILE_SEARCH_CHAT_ERROR",
+                "error": "GEMINI_CHAT_ERROR",
                 "message": str(e),
             }), 502
 
-    model = (data.get("model") or os.getenv("OPENAI_MODEL") or "gpt-6.2-sol").strip()
+    model = raw_model or (os.getenv("OPENAI_MODEL") or "gpt-6.2-sol").strip()
     client = _get_openai_client()
     if client is None:
         return jsonify({
@@ -396,7 +445,7 @@ def ai_query_file_search_store():
     data = request.get_json(silent=True) or {}
     store_names = data.get("store_names") or ([data["store_name"]] if data.get("store_name") else [])
     question = (data.get("question") or data.get("message") or "").strip()
-    model = (data.get("model") or os.getenv("GEMINI_MODEL") or "gemini-4-hydrogen").strip()
+    model = _resolve_gemini_model(data.get("model"))
     metadata_filter = (data.get("metadata_filter") or "").strip() or None
 
     if not store_names or not question:
