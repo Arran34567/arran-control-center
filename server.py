@@ -480,6 +480,7 @@ button{
     cursor:pointer;
 }
 button.sec{ background:#334155; color:#e2e8f0; }
+button.sky{ background:#0284c7; color:#f8fafc; }
 #ai-meta{ font-size:13px; color:#94a3b8; margin-top:8px; }
 #ai-reply{
     margin-top:10px;
@@ -514,18 +515,23 @@ button.sec{ background:#334155; color:#e2e8f0; }
   <div class="ai-controls">
     <input type="password" id="api-key" placeholder="ใส่ X-API-Key ของระบบ">
     <select id="ai-model">
-      <option value="gemini-2.5-flash">gemini-2.5-flash (แนะนำ / เร็ว)</option>
-      <option value="gemini-2.5-pro">gemini-2.5-pro (วิเคราะห์ลึก)</option>
-      <option value="gemini-4-hydrogen">gemini-4-hydrogen (ค่าเริ่มต้นเดิม)</option>
+      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (แนะนำ / เร็ว)</option>
+      <option value="gemini-3.5-flash">gemini-3.5-flash (มาตรฐาน)</option>
+      <option value="gemini-3.5-pro">gemini-3.5-pro (วิเคราะห์ลึก)</option>
     </select>
   </div>
   <div class="ai-controls">
-    <input type="text" id="store-name" placeholder="File Search Store (เช่น fileSearchStores/xxx - เว้นว่างได้)">
+    <input type="text" id="store-name" placeholder="File Search Store (กดปุ่มสร้าง Store ด้านขวาได้เลย)">
+    <button type="button" class="sky" onclick="createStore()">สร้าง Store</button>
+  </div>
+  <div class="ai-controls">
+    <input type="file" id="store-file">
+    <button type="button" class="sec" onclick="uploadToStore()">อัปโหลดเข้า Store</button>
   </div>
   <textarea id="ai-prompt" placeholder="พิมพ์คำสั่งหรือถามสถานะระบบ 14 โหนดได้เลย..."></textarea>
   <div class="btn-row">
-    <button onclick="sendAi()">ส่งคำสั่ง Gemini</button>
-    <button class="sec" onclick="checkAiStatus()">เช็กสถานะ / โควตา</button>
+    <button type="button" onclick="sendAi()">ส่งคำสั่ง Gemini</button>
+    <button type="button" class="sec" onclick="checkAiStatus()">เช็กสถานะ / โควตา</button>
   </div>
   <div id="ai-meta">สถานะ AI: รอตรวจสอบ</div>
   <div id="ai-reply">พร้อมรับคำสั่งครับอารัญ</div>
@@ -545,6 +551,81 @@ storeInput.addEventListener("input", () => {
   localStorage.setItem("arran_gemini_store", storeInput.value.trim());
 });
 
+async function createStore() {
+  const meta = document.getElementById("ai-meta");
+  const reply = document.getElementById("ai-reply");
+  const apiKey = keyInput.value.trim();
+  if (!apiKey) {
+    reply.textContent = "กรุณาใส่ X-API-Key ก่อนสร้าง Store ครับ";
+    return;
+  }
+  meta.textContent = "⏳ กำลังสร้าง File Search Store (arran-knowledge-store)...";
+  try {
+    const res = await fetch("/api/ai/file-search/stores", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": apiKey
+      },
+      body: JSON.stringify({
+        display_name: "arran-knowledge-store",
+        embedding_model: "models/gemini-embedding-2"
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      meta.textContent = "⚠️ สร้าง Store ไม่สำเร็จ: " + (data.error || res.status);
+      reply.textContent = data.message || JSON.stringify(data, null, 2);
+      return;
+    }
+    storeInput.value = data.store_name;
+    localStorage.setItem("arran_gemini_store", data.store_name);
+    meta.textContent = "✅ สร้างและผูก Store สำเร็จ: " + data.store_name;
+    reply.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
+  }
+}
+
+async function uploadToStore() {
+  const meta = document.getElementById("ai-meta");
+  const reply = document.getElementById("ai-reply");
+  const apiKey = keyInput.value.trim();
+  const storeName = storeInput.value.trim();
+  const fileEl = document.getElementById("store-file");
+  if (!apiKey || !storeName) {
+    reply.textContent = "กรุณาใส่ X-API-Key และชื่อ Store ก่อนอัปโหลดไฟล์ครับ";
+    return;
+  }
+  if (!fileEl.files || !fileEl.files[0]) {
+    reply.textContent = "กรุณาเลือกไฟล์ก่อนกดอัปโหลดครับ";
+    return;
+  }
+  const formData = new FormData();
+  formData.append("store_name", storeName);
+  formData.append("file", fileEl.files[0]);
+  formData.append("category", "arran-system");
+
+  meta.textContent = "⏳ กำลังอัปโหลดและจัดทำดัชนีไฟล์...";
+  try {
+    const res = await fetch("/api/ai/file-search/upload", {
+      method: "POST",
+      headers: { "X-API-Key": apiKey },
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      meta.textContent = "⚠️ อัปโหลดไม่สำเร็จ: " + (data.error || res.status);
+      reply.textContent = data.message || JSON.stringify(data, null, 2);
+      return;
+    }
+    meta.textContent = "✅ อัปโหลดไฟล์เข้า Store เรียบร้อยแล้ว";
+    reply.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
+  }
+}
+
 async function checkAiStatus() {
   const meta = document.getElementById("ai-meta");
   const reply = document.getElementById("ai-reply");
@@ -558,7 +639,7 @@ async function checkAiStatus() {
       meta.textContent = "⚠️ ตรวจสอบไม่สำเร็จ: " + (data.error || res.status);
       return;
     }
-    const gemModel = data.default_gemini_model || "gemini-2.5-flash";
+    const gemModel = data.default_gemini_model || "gemini-3.5-flash-lite";
     meta.textContent = `✅ Gemini Key: ${data.has_gemini_key ? "YES" : "NO"} | รุ่นเริ่มต้น: ${gemModel} | โควตาวันนี้: ${data.daily_used}/${data.daily_limit}`;
     reply.textContent = JSON.stringify(data, null, 2);
   } catch (e) {
