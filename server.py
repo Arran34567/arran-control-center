@@ -439,7 +439,7 @@ body{
     border:1px solid #10b981;
     border-radius:16px;
     padding:24px;
-    max-width:640px;
+    max-width:680px;
     width:100%;
 }
 h1{ color:#10b981; margin-top:0; }
@@ -469,7 +469,7 @@ input, select, textarea{
 }
 input{ flex:1; min-width:160px; }
 textarea{ width:100%; box-sizing:border-box; resize:vertical; min-height:70px; }
-.btn-row{ display:flex; gap:8px; margin-top:8px; }
+.btn-row{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
 button{
     background:#10b981;
     color:#0b0f19;
@@ -510,19 +510,21 @@ button.sec{ background:#334155; color:#e2e8f0; }
 <a href="/admin/deep">/admin/deep</a>
 
 <div class="ai-box">
-  <h3>🤖 ARAN AI ASSISTANT</h3>
+  <h3>🤖 ARAN AI ASSISTANT (GEMINI)</h3>
   <div class="ai-controls">
     <input type="password" id="api-key" placeholder="ใส่ X-API-Key ของระบบ">
     <select id="ai-model">
-      <option value="gpt-6.2-sol">gpt-6.2-sol (แนะนำ)</option>
-      <option value="gpt-6-luna">gpt-6-luna (ประหยัด)</option>
-      <option value="gpt-6.1-terra">gpt-6.1-terra</option>
-      <option value="gpt-6.3-astra">gpt-6.3-astra</option>
+      <option value="gemini-2.5-flash">gemini-2.5-flash (แนะนำ / เร็ว)</option>
+      <option value="gemini-2.5-pro">gemini-2.5-pro (วิเคราะห์ลึก)</option>
+      <option value="gemini-4-hydrogen">gemini-4-hydrogen (ค่าเริ่มต้นเดิม)</option>
     </select>
+  </div>
+  <div class="ai-controls">
+    <input type="text" id="store-name" placeholder="File Search Store (เช่น fileSearchStores/xxx - เว้นว่างได้)">
   </div>
   <textarea id="ai-prompt" placeholder="พิมพ์คำสั่งหรือถามสถานะระบบ 14 โหนดได้เลย..."></textarea>
   <div class="btn-row">
-    <button onclick="sendAi()">ส่งคำสั่ง AI</button>
+    <button onclick="sendAi()">ส่งคำสั่ง Gemini</button>
     <button class="sec" onclick="checkAiStatus()">เช็กสถานะ / โควตา</button>
   </div>
   <div id="ai-meta">สถานะ AI: รอตรวจสอบ</div>
@@ -532,9 +534,15 @@ button.sec{ background:#334155; color:#e2e8f0; }
 
 <script>
 const keyInput = document.getElementById("api-key");
+const storeInput = document.getElementById("store-name");
 keyInput.value = localStorage.getItem("arran_api_key") || "";
+storeInput.value = localStorage.getItem("arran_gemini_store") || "";
+
 keyInput.addEventListener("input", () => {
   localStorage.setItem("arran_api_key", keyInput.value.trim());
+});
+storeInput.addEventListener("input", () => {
+  localStorage.setItem("arran_gemini_store", storeInput.value.trim());
 });
 
 async function checkAiStatus() {
@@ -550,7 +558,8 @@ async function checkAiStatus() {
       meta.textContent = "⚠️ ตรวจสอบไม่สำเร็จ: " + (data.error || res.status);
       return;
     }
-    meta.textContent = `✅ คีย์พร้อม: ${data.has_openai_key ? "YES" : "NO"} | รุ่น: ${data.default_model} | โควตาวันนี้: ${data.daily_used}/${data.daily_limit}`;
+    const gemModel = data.default_gemini_model || "gemini-2.5-flash";
+    meta.textContent = `✅ Gemini Key: ${data.has_gemini_key ? "YES" : "NO"} | รุ่นเริ่มต้น: ${gemModel} | โควตาวันนี้: ${data.daily_used}/${data.daily_limit}`;
     reply.textContent = JSON.stringify(data, null, 2);
   } catch (e) {
     meta.textContent = "❌ เชื่อมต่อไม่ได้: " + e;
@@ -560,21 +569,34 @@ async function checkAiStatus() {
 async function sendAi() {
   const prompt = document.getElementById("ai-prompt").value.trim();
   const model = document.getElementById("ai-model").value;
+  const storeName = storeInput.value.trim();
   const meta = document.getElementById("ai-meta");
   const reply = document.getElementById("ai-reply");
   if (!prompt) {
     reply.textContent = "กรุณาพิมพ์ข้อความก่อนกดส่งครับ";
     return;
   }
-  reply.textContent = "⏳ กำลังประมวลผล...";
+  reply.textContent = "⏳ กำลังส่งคำสั่งไปที่ Gemini...";
   try {
+    const payload = {
+      message: prompt,
+      model: model,
+      gemini_model: model,
+      provider: "gemini",
+      include_nodes: true
+    };
+    if (storeName) {
+      payload.store_name = storeName;
+      payload.store_names = [storeName];
+    }
+
     const res = await fetch("/api/ai/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-API-Key": keyInput.value.trim()
       },
-      body: JSON.stringify({ message: prompt, model: model, include_nodes: true })
+      body: JSON.stringify(payload)
     });
     const data = await res.json();
     if (!res.ok || !data.ok) {
@@ -582,8 +604,9 @@ async function sendAi() {
       reply.textContent = data.message || JSON.stringify(data, null, 2);
       return;
     }
-    meta.textContent = `✅ รุ่น: ${data.model} | โควตาวันนี้: ${data.daily_used}/${data.daily_limit}`;
-    reply.textContent = data.reply || "(ไม่มีข้อความตอบกลับ)";
+    const usedModel = data.model || data.gemini_model || model;
+    meta.textContent = `✅ รุ่น: ${usedModel} | โควตาวันนี้: ${data.daily_used ?? "-"}/${data.daily_limit ?? "-"}`;
+    reply.textContent = data.reply || data.answer || data.text || JSON.stringify(data, null, 2);
   } catch (e) {
     reply.textContent = "❌ เกิดข้อผิดพลาด: " + e;
   }
