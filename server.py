@@ -863,6 +863,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadPhuketLiveStatus();
 });
 </script>
+<script src="/static/phuket-mobile.js"></script>
 </body>
 </html>
 """
