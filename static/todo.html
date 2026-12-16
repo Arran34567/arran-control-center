@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARRAN TODO — รายการสิ่งที่ต้องทำ</title>
+<style>
+:root{
+    --bg:#0b0f19;
+    --card:#131c31;
+    --inner:#0b0f19;
+    --border:#334155;
+    --accent:#10b981;
+    --sky:#38bdf8;
+    --amber:#f59e0b;
+    --danger:#ef4444;
+    --text:#e2e8f0;
+    --muted:#94a3b8;
+}
+*{ box-sizing:border-box; }
+body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:Segoe UI,sans-serif;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    min-height:100vh;
+    margin:0;
+    padding:16px;
+}
+.card{
+    background:var(--card);
+    border:1px solid var(--accent);
+    border-radius:16px;
+    padding:24px;
+    max-width:680px;
+    width:100%;
+    margin-top:12px;
+}
+.top-nav{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+}
+.back-link{
+    color:var(--sky);
+    text-decoration:none;
+    font-size:13px;
+    font-weight:bold;
+    background:var(--inner);
+    border:1px solid var(--border);
+    padding:7px 12px;
+    border-radius:8px;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+}
+.back-link:hover{
+    border-color:var(--sky);
+}
+h1{
+    color:var(--accent);
+    margin:0 0 6px 0;
+    font-size:24px;
+}
+.subtitle{
+    color:var(--muted);
+    font-size:13px;
+    margin-bottom:18px;
+}
+.stats{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:16px;
+}
+.stat-pill{
+    background:var(--inner);
+    border:1px solid var(--border);
+    border-radius:999px;
+    padding:6px 12px;
+    font-size:13px;
+    color:var(--text);
+}
+.stat-pill strong{ color:var(--accent); }
+.add-form{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:14px;
+}
+input[type="text"], select{
+    background:var(--inner);
+    color:var(--text);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px 12px;
+    font-family:inherit;
+    font-size:14px;
+}
+input[type="text"]{
+    flex:1;
+    min-width:200px;
+}
+button{
+    background:var(--accent);
+    color:#0b0f19;
+    border:none;
+    border-radius:8px;
+    padding:10px 16px;
+    font-weight:bold;
+    font-size:14px;
+    cursor:pointer;
+}
+button:hover{ opacity:0.92; }
+button.sec{ background:#334155; color:var(--text); }
+button.sky{ background:#0284c7; color:#f8fafc; }
+button.danger{ background:transparent; color:var(--danger); border:1px solid #451a1a; padding:6px 10px; font-size:12px; }
+.toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    padding-bottom:12px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:12px;
+}
+.filters{
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+}
+.filter-btn.active{
+    background:var(--sky);
+    color:#0b0f19;
+}
+.todo-list{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+.todo-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    background:var(--inner);
+    border:1px solid #1e293b;
+    border-radius:10px;
+    padding:12px;
+}
+.todo-left{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex:1;
+    min-width:0;
+}
+input[type="checkbox"]{
+    width:18px;
+    height:18px;
+    accent-color:var(--accent);
+    cursor:pointer;
+    flex-shrink:0;
+}
+.todo-text{
+    word-break:break-word;
+    font-size:14px;
+}
+.todo-item.done .todo-text{
+    text-decoration:line-through;
+    color:var(--muted);
+}
+.badge{
+    font-size:11px;
+    padding:3px 8px;
+    border-radius:999px;
+    font-weight:bold;
+    flex-shrink:0;
+}
+.badge.high{ background:rgba(239,68,68,0.18); color:#fca5a5; border:1px solid #ef4444; }
+.badge.normal{ background:rgba(56,189,248,0.15); color:#7dd3fc; border:1px solid #0284c7; }
+.badge.low{ background:rgba(16,185,129,0.15); color:#6ee7b7; border:1px solid #10b981; }
+.empty{
+    text-align:center;
+    color:var(--muted);
+    padding:28px 12px;
+    font-size:14px;
+}
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="top-nav">
+        <a class="back-link" href="/">← กลับ ARRAN CONTROL CENTER</a>
+    </div>
+
+    <h1>📝 ARRAN TODO LIST</h1>
+    <div class="subtitle">จัดการรายการสิ่งที่ต้องทำ • บันทึกอัตโนมัติในเบราว์เซอร์</div>
+
+    <div class="stats">
+        <div class="stat-pill">ทั้งหมด: <strong id="stat-total">0</strong></div>
+        <div class="stat-pill">ค้างอยู่: <strong id="stat-active">0</strong></div>
+        <div class="stat-pill">เสร็จแล้ว: <strong id="stat-done">0</strong></div>
+    </div>
+
+    <form class="add-form" id="todo-form">
+        <input type="text" id="todo-input" placeholder="พิมพ์สิ่งที่ต้องทำ แล้วกดเพิ่ม..." autocomplete="off" required>
+        <select id="todo-priority" aria-label="ระดับความสำคัญ">
+            <option value="normal">ปกติ</option>
+            <option value="high">ด่วน</option>
+            <option value="low">ชิลๆ</option>
+        </select>
+        <button type="submit">+ เพิ่มงาน</button>
+    </form>
+
+    <div class="toolbar">
+        <div class="filters">
+            <button type="button" class="sec filter-btn active" data-filter="all">ทั้งหมด</button>
+            <button type="button" class="sec filter-btn" data-filter="active">ยังไม่เสร็จ</button>
+            <button type="button" class="sec filter-btn" data-filter="done">เสร็จแล้ว</button>
+        </div>
+        <button type="button" class="sec" id="clear-done-btn">ล้างที่เสร็จแล้ว</button>
+    </div>
+
+    <div class="todo-list" id="todo-list"></div>
+</div>
+
+<script>
+const STORAGE_KEY = "arran_todo_items_v1";
+let todos = [];
+let currentFilter = "all";
+
+const formEl = document.getElementById("todo-form");
+const inputEl = document.getElementById("todo-input");
+const priorityEl = document.getElementById("todo-priority");
+const listEl = document.getElementById("todo-list");
+const clearDoneBtn = document.getElementById("clear-done-btn");
+const filterBtns = document.querySelectorAll(".filter-btn");
+
+const PRIORITY_LABELS = {
+    high: "ด่วน",
+    normal: "ปกติ",
+    low: "ชิลๆ"
+};
+
+function loadTodos() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        todos = Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+        todos = [];
+    }
+}
+
+function saveTodos() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+    } catch (_) {}
+}
+
+function escapeHtml(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function render() {
+    const total = todos.length;
+    const doneCount = todos.filter(item => item.done).length;
+    const activeCount = total - doneCount;
+
+    document.getElementById("stat-total").textContent = total;
+    document.getElementById("stat-active").textContent = activeCount;
+    document.getElementById("stat-done").textContent = doneCount;
+
+    const filtered = todos.filter(item => {
+        if (currentFilter === "active") return !item.done;
+        if (currentFilter === "done") return item.done;
+        return true;
+    });
+
+    if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty">ไม่มีรายการในหมวดนี้ครับ ลองเพิ่มงานใหม่ด้านบนได้เลย</div>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.map(item => {
+        const p = ["high", "normal", "low"].includes(item.priority) ? item.priority : "normal";
+        return `
+            <div class="todo-item ${item.done ? "done" : ""}" data-id="${escapeHtml(item.id)}">
+                <div class="todo-left">
+                    <input type="checkbox" ${item.done ? "checked" : ""} aria-label="ทำเครื่องหมายเสร็จ">
+                    <span class="todo-text">${escapeHtml(item.text)}</span>
+                </div>
+                <span class="badge ${p}">${PRIORITY_LABELS[p]}</span>
+                <button type="button" class="danger delete-btn">ลบ</button>
+            </div>
+        `;
+    }).join("");
+}
+
+formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = inputEl.value.trim();
+    if (!text) return;
+    todos.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text,
+        priority: priorityEl.value || "normal",
+        done: false
+    });
+    saveTodos();
+    render();
+    inputEl.value = "";
+    inputEl.focus();
+});
+
+listEl.addEventListener("change", (e) => {
+    if (!e.target.matches('input[type="checkbox"]')) return;
+    const row = e.target.closest(".todo-item");
+    if (!row) return;
+    const id = row.dataset.id;
+    todos = todos.map(item => item.id === id ? { ...item, done: e.target.checked } : item);
+    saveTodos();
+    render();
+});
+
+listEl.addEventListener("click", (e) => {
+    if (!e.target.matches(".delete-btn")) return;
+    const row = e.target.closest(".todo-item");
+    if (!row) return;
+    const id = row.dataset.id;
+    todos = todos.filter(item => item.id !== id);
+    saveTodos();
+    render();
+});
+
+filterBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        filterBtns.forEach(b => b.classList.toggle("active", b === btn));
+        render();
+    });
+});
+
+clearDoneBtn.addEventListener("click", () => {
+    todos = todos.filter(item => !item.done);
+    saveTodos();
+    render();
+});
+
+loadTodos();
+render();
+</script>
+</body>
+</html>
