@@ -1109,6 +1109,68 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
         return;
       }
 
+      if (txt.includes("สร้าง Store")) {
+        const apiKey = (document.getElementById("api-key")?.value || "").trim();
+        const storeEl = document.getElementById("store-name");
+        if (!apiKey) {
+          setStatus("⚠️ กรุณาใส่ X-API-Key ก่อนสร้าง Store");
+          if (aReply) aReply.textContent = "กรุณาใส่ X-API-Key ก่อนสร้าง Store ครับ";
+          return;
+        }
+        setStatus("⏳ กำลังสร้าง File Search Store...");
+        const res = await fetch("/api/ai/file-search/stores", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+          body: JSON.stringify({
+            display_name: "arran-knowledge-store",
+            embedding_model: "models/gemini-embedding-2"
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok !== false) {
+          const name = data.store_name || (storeEl && storeEl.value.trim()) || "fileSearchStores/arranknowledgestore-9hdaqxdhpdtn";
+          if (storeEl) storeEl.value = name;
+          try { localStorage.setItem("arran_gemini_store", name); } catch (_) {}
+          setStatus("✅ สร้าง Store สำเร็จ: " + name);
+        } else {
+          setStatus("⚠️ สร้าง Store ไม่สำเร็จ (HTTP " + res.status + ")");
+        }
+        if (aReply) aReply.textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+
+      if (txt.includes("อัปโหลดเข้า Store")) {
+        const apiKey = (document.getElementById("api-key")?.value || "").trim();
+        const storeEl = document.getElementById("store-name");
+        const storeName = (storeEl && storeEl.value.trim()) || "fileSearchStores/arranknowledgestore-9hdaqxdhpdtn";
+        const fileEl = document.getElementById("store-file");
+        if (!apiKey) {
+          setStatus("⚠️ กรุณาใส่ X-API-Key ก่อนอัปโหลด");
+          if (aReply) aReply.textContent = "กรุณาใส่ X-API-Key ก่อนอัปโหลดไฟล์ครับ";
+          return;
+        }
+        if (!fileEl?.files || !fileEl.files[0]) {
+          setStatus("⚠️ ยังไม่ได้เลือกไฟล์");
+          if (aReply) aReply.textContent = "กรุณาเลือกไฟล์ก่อนกดอัปโหลดครับ";
+          return;
+        }
+        const fd = new FormData();
+        fd.append("store_name", storeName);
+        fd.append("file", fileEl.files[0]);
+        fd.append("category", "arran-system");
+
+        setStatus("⏳ กำลังอัปโหลดไฟล์เข้า Store...");
+        const res = await fetch("/api/ai/file-search/upload", {
+          method: "POST",
+          headers: { "X-API-Key": apiKey },
+          body: fd
+        });
+        const data = await res.json();
+        setStatus(res.ok && data.ok !== false ? "✅ อัปโหลดเข้า Store สำเร็จ" : "⚠️ อัปโหลดไม่สำเร็จ (HTTP " + res.status + ")");
+        if (aReply) aReply.textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+
       if (txt.includes("เช็กสถานะ / โควตา")) {
         const apiKey = (document.getElementById("api-key")?.value || "").trim();
         setStatus("⏳ กำลังเช็ก /api/ai/status...");
