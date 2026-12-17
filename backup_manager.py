@@ -1,10 +1,14 @@
 # backup_manager.py - โดย อารัญ คหาปนะ
-# ระบบ Backup อัตโนมัติ (ซอร์สโค้ด + ฐานข้อมูล SQLite) + ลบของเก่า
+# ระบบ Backup อัตโนมัติ (ซอร์สโค้ด + ฐานข้อมูล SQLite) + กู้คืนอัตโนมัติ + ลบของเก่า
 
 import os
+import shutil
 import sqlite3
 import zipfile
 from datetime import datetime, timedelta
+from pathlib import Path
+from typing import List, Optional
+
 from hub_client import report_node
 
 
@@ -77,15 +81,15 @@ def _backup_single_sqlite(src_db: str, out_dir: str, stamp: str) -> str:
     return dst_db
 
 
-def backup_sqlite_dbs() -> list[str]:
-    """สำรองไฟล์ฐานข้อมูล SQLite ทั้งหมดที่พบใน SOURCE แบบปลอดภัย"""
-    os.makedirs(DB_DEST, exist_ok=True)
+def backup_sqlite_dbs(source_dir: str = SOURCE, db_dest_dir: str = DB_DEST, keep_days: int = KEEP_DAYS) -> list[str]:
+    """สำรองไฟล์ฐานข้อมูล SQLite ทั้งหมดที่พบใน source_dir แบบปลอดภัย"""
+    os.makedirs(db_dest_dir, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    db_dest_abs = os.path.abspath(DB_DEST)
+    db_dest_abs = os.path.abspath(db_dest_dir)
     dest_abs = os.path.abspath(DEST)
     backed_up: list[str] = []
 
-    for root, dirs, files in os.walk(SOURCE):
+    for root, dirs, files in os.walk(source_dir):
         dirs[:] = [d for d in dirs if not _should_skip_dir(d)]
         root_abs = os.path.abspath(root)
         if root_abs.startswith(db_dest_abs) or root_abs.startswith(dest_abs):
@@ -94,16 +98,107 @@ def backup_sqlite_dbs() -> list[str]:
         for fname in files:
             if fname.endswith(DB_EXTENSIONS):
                 src_full = os.path.join(root, fname)
-                saved = _backup_single_sqlite(src_full, DB_DEST, stamp)
+                if os.path.getsize(src_full) == 0:
+                    continue
+                saved = _backup_single_sqlite(src_full, db_dest_dir, stamp)
                 backed_up.append(saved)
                 print(f"DB Backup OK: {saved}")
 
-    removed_db = _prune_old_files(DB_DEST, KEEP_DAYS)
+    removed_db = _prune_old_files(db_dest_dir, keep_days)
     if backed_up:
         print(f"สำรองฐานข้อมูลเสร็จ {len(backed_up)} ไฟล์ (ลบของเก่า {removed_db} ไฟล์)")
     else:
         print("ไม่พบไฟล์ฐานข้อมูล (.db/.sqlite/.sqlite3) ให้สำรอง")
     return backed_up
+
+
+class BackupManager:
+    """ตัวจัดการสำรองและกู้คืนฐานข้อมูล SQLite อัตโนมัติสำหรับ Blueprint & Control Center"""
+
+    def __init__(
+        self,
+        source_dir: Optional[str] = None,
+        db_backup_dir: Optional[str] = None,
+        db_paths: Optional[List[str]] = None,
+        keep_days: Optional[int] = None,
+    ) -> None:
+        self.source_dir = Path(source_dir or SOURCE).resolve()
+        self.db_backup_dir = Path(db_backup_dir or DB_DEST).resolve()
+        self.db_backup_dir.mkdir(parents=True, exist_ok=True)
+        self.keep_days = keep_days if keep_days is not None else KEEP_DAYS
+
+        if db_paths:
+            self.db_paths = [Path(p) for p in db_paths]
+        else:
+            default_dbs = [
+                self.source_dir / "nodes.db",
+                self.source_dir / "blueprint.db",
+                self.source_dir / "youtube_analytics.db",
+            ]
+            for f in sorted(self.source_dir.glob("*.db")):
+                if f not in default_dbs:
+                    default_dbs.append(f)
+            self.db_paths = default_dbs
+
+    def _latest_db_backup(self, db_path: Path) -> Optional[Path]:
+        stem = db_path.stem
+        ext = db_path.suffix or ".db"
+        # รองรับทั้งรูปแบบ {stem}_{stamp}{ext} และ {name}.*.bak
+        matches = list(self.db_backup_dir.glob(f"{stem}_*{ext}")) + list(
+            self.db_backup_dir.glob(f"{db_path.name}.*.bak")
+        )
+        valid = [p for p in matches if p.is_file() and p.stat().st_size > 0]
+        if not valid:
+            return None
+        valid.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        return valid[0]
+
+    def backup_all(self) -> List[str]:
+        return backup_sqlite_dbs(
+            source_dir=str(self.source_dir),
+            db_dest_dir=str(self.db_backup_dir),
+            keep_days=self.keep_days,
+        )
+
+    def restore_if_needed(self, db_path: Path) -> bool:
+        """กู้คืนฐานข้อมูลจากไฟล์สำรองล่าสุด หากไฟล์หลักหายหรือขนาด 0 byte"""
+        if db_path.exists() and db_path.stat().st_size > 0:
+            return False
+
+        latest = self._latest_db_backup(db_path)
+        if not latest:
+            return False
+
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(latest, db_path)
+        print(f"DB Restore OK: {db_path} <- {latest.name}")
+        return True
+
+    def restore_all_if_needed(self) -> List[str]:
+        restored: List[str] = []
+        for path in self.db_paths:
+            if self.restore_if_needed(path):
+                restored.append(str(path))
+        return restored
+
+    def status_report(self) -> dict:
+        items = []
+        for path in self.db_paths:
+            latest = self._latest_db_backup(path)
+            items.append(
+                {
+                    "db": str(path),
+                    "exists": path.exists(),
+                    "size_bytes": path.stat().st_size if path.exists() else 0,
+                    "latest_backup": str(latest) if latest else None,
+                }
+            )
+        return {
+            "source_dir": str(self.source_dir),
+            "db_backup_dir": str(self.db_backup_dir),
+            "keep_days": self.keep_days,
+            "databases": items,
+        }
 
 
 def run_backup(include_db: bool = True) -> str:
