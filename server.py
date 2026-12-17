@@ -1034,6 +1034,117 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
   });
 })();
 </script>
+<script>
+(function () {
+  function setStatus(msg) {
+    const g = document.getElementById("grid-meta");
+    const a = document.getElementById("ai-meta");
+    if (g) g.textContent = msg;
+    if (a) a.textContent = msg;
+  }
+
+  window.addEventListener("error", function (e) {
+    setStatus("❌ JS Error: " + (e.message || "unknown") + " @ " + (e.lineno || "?"));
+  });
+
+  document.addEventListener("click", async function (ev) {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+
+    const txt = (btn.textContent || "").trim();
+    const gReply = document.getElementById("grid-reply");
+    const aReply = document.getElementById("ai-reply");
+
+    try {
+      if (txt.includes("H1:") || txt.includes("H2:") || txt.includes("H3:")) {
+        const nodeId = txt.includes("H1:") ? "phuket-h1" : txt.includes("H2:") ? "phuket-h2" : "phuket-h3";
+        const sel = document.getElementById("grid-node");
+        if (sel) sel.value = nodeId;
+        setStatus("✅ เลือกโหนด " + nodeId + " แล้ว");
+        return;
+      }
+
+      if (txt.includes("ยิง ONLINE") || txt.includes("ยิง ALERT") || txt.includes("ยิง OFFLINE") || txt.includes("ส่งคำสั่งโหนดภูเก็ต")) {
+        const nodeId = document.getElementById("grid-node")?.value || "phuket-h1";
+        let st = document.getElementById("grid-status")?.value || "ONLINE";
+        if (txt.includes("ยิง ONLINE")) st = "ONLINE";
+        if (txt.includes("ยิง ALERT")) st = "ALERT";
+        if (txt.includes("ยิง OFFLINE")) st = "OFFLINE";
+        const note = (document.getElementById("grid-note")?.value || "").trim() || ("Command " + st);
+
+        setStatus("⏳ กำลังส่งคำสั่ง " + nodeId + " (" + st + ")...");
+        const res = await fetch("/api/grid-command", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: nodeId, status: st, note: note })
+        });
+        const data = await res.json();
+        setStatus(res.ok && data.ok ? "✅ สำเร็จ: " + nodeId + " -> " + st : "⚠️ ผิดพลาด HTTP " + res.status);
+        if (gReply) gReply.textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+
+      if (txt.includes("ดู Event ล่าสุด")) {
+        setStatus("⏳ กำลังโหลด /api/events...");
+        const res = await fetch("/api/events", { cache: "no-store" });
+        const data = await res.json();
+        setStatus("✅ โหลด Event แล้ว (" + ((data.events || []).length) + " รายการ)");
+        if (gReply) gReply.textContent = JSON.stringify((data.events || []).slice(0, 8), null, 2);
+        return;
+      }
+
+      if (txt.includes("รีเฟรชสถานะ H1–H3")) {
+        setStatus("⏳ กำลังโหลด /api/nodes...");
+        const res = await fetch("/api/nodes", { cache: "no-store" });
+        const data = await res.json();
+        const box = document.getElementById("phuket-live-box");
+        const nodes = data.nodes || {};
+        if (box) {
+          box.innerHTML = ["phuket-h1", "phuket-h2", "phuket-h3"].map(id => {
+            const n = nodes[id] || {};
+            return "<div><strong>" + id + "</strong> · " + (n.status || "-") + " · " + (n.note || "-") + "</div>";
+          }).join("");
+        }
+        setStatus("✅ อัปเดตสถานะ H1–H3 แล้ว");
+        return;
+      }
+
+      if (txt.includes("เช็กสถานะ / โควตา")) {
+        const apiKey = (document.getElementById("api-key")?.value || "").trim();
+        setStatus("⏳ กำลังเช็ก /api/ai/status...");
+        const res = await fetch("/api/ai/status", { headers: { "X-API-Key": apiKey } });
+        const data = await res.json();
+        setStatus("✅ สถานะ AI HTTP " + res.status);
+        if (aReply) aReply.textContent = JSON.stringify(data, null, 2);
+        return;
+      }
+
+      if (txt.includes("ส่งคำสั่ง Gemini")) {
+        const apiKey = (document.getElementById("api-key")?.value || "").trim();
+        const prompt = (document.getElementById("ai-prompt")?.value || "").trim();
+        const model = document.getElementById("ai-model")?.value || "gemini-3.5-flash-lite";
+        if (!prompt) {
+          if (aReply) aReply.textContent = "กรุณาพิมพ์คำสั่งก่อนกดส่งครับ";
+          return;
+        }
+        setStatus("⏳ กำลังส่งคำสั่ง Gemini...");
+        const res = await fetch("/api/ai/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+          body: JSON.stringify({ message: prompt, model: model, gemini_model: model, include_nodes: true })
+        });
+        const data = await res.json();
+        setStatus("✅ ตอบกลับ HTTP " + res.status);
+        if (aReply) aReply.textContent = data.reply || data.answer || JSON.stringify(data, null, 2);
+      }
+    } catch (err) {
+      setStatus("❌ Error: " + err);
+      if (gReply) gReply.textContent = String(err);
+      if (aReply) aReply.textContent = String(err);
+    }
+  });
+})();
+</script>
 </body>
 </html>
 """
