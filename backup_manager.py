@@ -130,15 +130,39 @@ class BackupManager:
         if db_paths:
             self.db_paths = [Path(p) for p in db_paths]
         else:
-            default_dbs = [
+            env_grid_db = (os.getenv("DB_PATH") or os.getenv("BLUEPRINT_DB_PATH") or "").strip()
+            env_nodes_db = (os.getenv("NODES_DB_PATH") or "").strip()
+
+            raw_candidates: List[Path] = []
+            if env_nodes_db:
+                raw_candidates.append(
+                    Path(env_nodes_db) if os.path.isabs(env_nodes_db) else self.source_dir / env_nodes_db
+                )
+            if env_grid_db:
+                raw_candidates.append(
+                    Path(env_grid_db) if os.path.isabs(env_grid_db) else self.source_dir / env_grid_db
+                )
+
+            raw_candidates.extend([
+                self.source_dir / "phuket_grid.db",
                 self.source_dir / "nodes.db",
                 self.source_dir / "blueprint.db",
                 self.source_dir / "youtube_analytics.db",
-            ]
+            ])
+
             for f in sorted(self.source_dir.glob("*.db")):
-                if f not in default_dbs:
-                    default_dbs.append(f)
-            self.db_paths = default_dbs
+                raw_candidates.append(f)
+
+            unique_dbs: List[Path] = []
+            seen_keys: set[str] = set()
+            for p in raw_candidates:
+                resolved = p.resolve()
+                key = str(resolved)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    unique_dbs.append(resolved)
+
+            self.db_paths = unique_dbs
 
     def _latest_db_backup(self, db_path: Path) -> Optional[Path]:
         stem = db_path.stem
