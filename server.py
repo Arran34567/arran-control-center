@@ -34,6 +34,18 @@ try:
 except Exception:
     _raw_load_csv_to_analytics = None
 
+try:
+    from blueprint_integration import (
+        restore_and_sync_databases as _restore_and_sync_databases,
+        save_blueprint_snapshot as _save_blueprint_snapshot,
+        get_backup_status as _get_backup_status,
+    )
+except Exception as e:
+    _restore_and_sync_databases = None
+    _save_blueprint_snapshot = None
+    _get_backup_status = None
+    print(f"[BACKUP_INTEGRATION] Warning: {e}")
+
 app = Flask(__name__)
 START_TIME = time.time()
 
@@ -51,9 +63,10 @@ except Exception as e:
 
 try:
     from blueprint_integration import blueprint_bp, init_blueprint_db
-    init_blueprint_db()
     app.register_blueprint(blueprint_bp)
 except Exception as e:
+    blueprint_bp = None
+    init_blueprint_db = None
     print(f"[MASTER_BLUEPRINT] Warning: {e}")
 
 
@@ -80,6 +93,14 @@ def _connect_db():
     conn = sqlite3.connect(DB_FILE, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _snapshot_after_write():
+    if _save_blueprint_snapshot:
+        try:
+            _save_blueprint_snapshot()
+        except Exception as exc:
+            print(f"[BACKUP_SNAPSHOT] Warning: {exc}")
 
 
 def notify_line_safe(message):
@@ -148,6 +169,7 @@ def log_event(node_id, event_type, detail):
             utc_now_iso()
         ))
         conn.commit()
+    _snapshot_after_write()
 
 
 def get_recent_events(limit=50):
@@ -188,7 +210,21 @@ def save_node(node_id, node_data):
             node_data["last_seen"]
         ))
         conn.commit()
+    _snapshot_after_write()
 
+
+# กู้คืนฐานข้อมูลจาก snapshot ล่าสุดก่อนสร้าง/เปิดตาราง เพื่อให้ข้อมูลอยู่รอดหลังรีสตาร์ต
+if _restore_and_sync_databases:
+    try:
+        _restore_and_sync_databases()
+    except Exception as exc:
+        print(f"[BACKUP_RESTORE] Warning: {exc}")
+
+if init_blueprint_db:
+    try:
+        init_blueprint_db()
+    except Exception as e:
+        print(f"[MASTER_BLUEPRINT_INIT] Warning: {e}")
 
 init_db()
 prune_old_events()
@@ -495,6 +531,7 @@ button{
     font-weight:bold;
     cursor:pointer;
 }
+button:disabled{ opacity:0.55; cursor:not-allowed; }
 button.sec{ background:#334155; color:#e2e8f0; }
 button.sky{ background:#0284c7; color:#f8fafc; }
 button.amber{ background:#f59e0b; color:#0b0f19; }
@@ -601,10 +638,17 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
 </div>
 
 <script>
+const DEFAULT_STORE_NAME = "fileSearchStores/arranknowledgestore-9hdaqxdhpdtn";
 const keyInput = document.getElementById("api-key");
 const storeInput = document.getElementById("store-name");
 if (keyInput) keyInput.value = localStorage.getItem("arran_api_key") || "";
-if (storeInput) storeInput.value = localStorage.getItem("arran_gemini_store") || "";
+if (storeInput) {
+  const savedStore = (localStorage.getItem("arran_gemini_store") || "").trim();
+  storeInput.value = savedStore || DEFAULT_STORE_NAME;
+  if (!savedStore) {
+    try { localStorage.setItem("arran_gemini_store", DEFAULT_STORE_NAME); } catch (_) {}
+  }
+}
 
 if (keyInput) {
   keyInput.addEventListener("input", () => {
@@ -613,9 +657,57 @@ if (keyInput) {
 }
 if (storeInput) {
   storeInput.addEventListener("input", () => {
-    localStorage.setItem("arran_gemini_store", storeInput.value.trim());
+    localStorage.setItem("arran_gemini_store", storeInput.value.trim() || DEFAULT_STORE_NAME);
   });
 }
+
+// กันการกดปุ่มเบิ้ลและการยิงคำสั่ง POST ซ้ำในเสี้ยววินาที
+const _inflightCommands = new Set();
+const _rawFetch = window.fetch.bind(window);
+window.fetch = async (input, init = {}) => {
+  const method = (init.method || "GET").toUpperCase();
+  const url = typeof input === "string" ? input : input.url;
+  const isMutatingApi =
+    ["POST", "PUT", "PATCH", "DELETE"].includes(method) &&
+    (url.includes("/api/") || url.includes("command") || url.includes("gemini") || url.includes("store"));
+
+  if (!isMutatingApi) {
+    return _rawFetch(input, init);
+  }
+
+  const bodyPart = typeof init.body === "string" ? init.body : "";
+  const lockKey = `${method}:${url}:${bodyPart}`;
+  if (_inflightCommands.has(lockKey)) {
+    return new Response(
+      JSON.stringify({ ok: false, skipped: true, reason: "duplicate_inflight" }),
+      { status: 429, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
+  _inflightCommands.add(lockKey);
+  try {
+    return await _rawFetch(input, init);
+  } finally {
+    setTimeout(() => _inflightCommands.delete(lockKey), 500);
+  }
+};
+
+document.addEventListener("click", (event) => {
+  const btn = event.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.arranBusy === "1") {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  btn.dataset.arranBusy = "1";
+  const prevDisabled = btn.disabled;
+  btn.disabled = true;
+  setTimeout(() => {
+    btn.disabled = prevDisabled;
+    delete btn.dataset.arranBusy;
+  }, 900);
+}, true);
 
 const PHUKET_DEFAULT_NOTES = {
   "phuket-h1": "Guests: 4 · Power: 98% · Temp: 27°C · Villa Prime",
@@ -700,7 +792,7 @@ async function loadPhuketLiveStatus() {
   const box = document.getElementById("phuket-live-box");
   if (!box) return;
   try {
-    const res = await fetch("/api/nodes");
+    const res = await fetch("/api/nodes", { cache: "no-store" });
     const data = await res.json();
     if (!res.ok || !data.ok || !data.nodes) {
       box.textContent = "ไม่สามารถดึงสถานะโหนดจาก /api/nodes ได้";
@@ -751,9 +843,10 @@ async function createStore() {
       if (reply) reply.textContent = data.message || JSON.stringify(data, null, 2);
       return;
     }
-    if (storeInput) storeInput.value = data.store_name || "";
-    if (data.store_name) localStorage.setItem("arran_gemini_store", data.store_name);
-    if (meta) meta.textContent = "✅ สร้างและผูก Store สำเร็จ: " + data.store_name;
+    const resolvedStore = data.store_name || DEFAULT_STORE_NAME;
+    if (storeInput) storeInput.value = resolvedStore;
+    localStorage.setItem("arran_gemini_store", resolvedStore);
+    if (meta) meta.textContent = "✅ สร้างและผูก Store สำเร็จ: " + resolvedStore;
     if (reply) reply.textContent = JSON.stringify(data, null, 2);
   } catch (e) {
     if (meta) meta.textContent = "❌ เกิดข้อผิดพลาด: " + e;
@@ -765,7 +858,7 @@ async function uploadToStore() {
   const meta = document.getElementById("ai-meta");
   const reply = document.getElementById("ai-reply");
   const apiKey = keyInput?.value.trim() || "";
-  const storeName = storeInput?.value.trim() || "";
+  const storeName = (storeInput?.value.trim() || DEFAULT_STORE_NAME);
   const fileEl = document.getElementById("store-file");
   if (!apiKey || !storeName) {
     if (reply) reply.textContent = "กรุณาใส่ X-API-Key และชื่อ Store ก่อนอัปโหลดไฟล์ครับ";
@@ -828,7 +921,7 @@ async function checkAiStatus() {
 async function sendAi() {
   const prompt = document.getElementById("ai-prompt")?.value.trim() || "";
   const model = document.getElementById("ai-model")?.value || "gemini-3.5-flash-lite";
-  const storeName = storeInput?.value.trim() || "";
+  const storeName = (storeInput?.value.trim() || DEFAULT_STORE_NAME);
   const meta = document.getElementById("ai-meta");
   const reply = document.getElementById("ai-reply");
   if (!prompt) {
@@ -881,172 +974,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 <script src="/static/phuket-mobile.js"></script>
-<script>
-window.addEventListener("load", async function () {
-  const box = document.getElementById("phuket-live-box");
-  if (box) {
-    try {
-      const r = await fetch("/api/nodes", { cache: "no-store" });
-      const d = await r.json();
-      if (d && d.nodes) {
-        box.innerHTML = ["phuket-h1", "phuket-h2", "phuket-h3"].map(function (id) {
-          const n = d.nodes[id] || {};
-          return "<div><b>" + id + "</b>: " + (n.status || "ONLINE") + " — " + (n.note || "-") + "</div>";
-        }).join("");
-      }
-    } catch (e) {
-      box.textContent = "Error: " + e.message;
-    }
-  }
-});
-document.addEventListener("click", async function (e) {
-  const b = e.target.closest("button");
-  if (!b) return;
-  const t = (b.textContent || "").trim();
-  const id = (document.getElementById("grid-node") && document.getElementById("grid-node").value) || "phuket-h1";
-  const stEl = document.getElementById("grid-status");
-  const noteEl = document.getElementById("grid-note");
-  const meta = document.getElementById("grid-meta");
-  const reply = document.getElementById("grid-reply");
-
-  async function fire(nodeId, st, nt) {
-    if (meta) meta.textContent = "⏳ ส่ง " + nodeId + " -> " + st;
-    const r = await fetch("/api/grid-command", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: nodeId, status: st, note: nt })
-    });
-    const j = await r.json().catch(() => ({}));
-    if (reply) reply.textContent = JSON.stringify(j, null, 2);
-    if (meta) meta.textContent = j.ok ? ("✅ " + nodeId + " -> " + st) : ("⚠️ " + (j.error || r.status));
-    window.dispatchEvent(new Event("load"));
-  }
-
-  if (t.includes("รีเฟรชสถานะ H1–H3")) { e.preventDefault(); await window.dispatchEvent(new Event("load")); }
-  else if (t.includes("ดู Event ล่าสุด")) {
-    e.preventDefault();
-    const r = await fetch("/api/events", { cache: "no-store" });
-    const j = await r.json().catch(() => ({}));
-    if (reply) reply.textContent = JSON.stringify((j.events || []).slice(0, 10), null, 2);
-  }
-  else if (t.includes("ยิง ONLINE")) { e.preventDefault(); if (stEl) stEl.value = "ONLINE"; await fire(id, "ONLINE", (noteEl && noteEl.value.trim()) || "Quick ONLINE"); }
-  else if (t.includes("ยิง ALERT")) { e.preventDefault(); if (stEl) stEl.value = "ALERT"; await fire(id, "ALERT", (noteEl && noteEl.value.trim()) || "Quick ALERT"); }
-  else if (t.includes("ยิง OFFLINE")) { e.preventDefault(); if (stEl) stEl.value = "OFFLINE"; await fire(id, "OFFLINE", (noteEl && noteEl.value.trim()) || "Quick OFFLINE"); }
-  else if (t.includes("ส่งคำสั่งโหนดภูเก็ต")) { e.preventDefault(); await fire(id, (stEl && stEl.value) || "ONLINE", (noteEl && noteEl.value.trim()) || "Command"); }
-}, true);
-</script>
-<script>
-document.addEventListener("click", async function (e) {
-  const btn = e.target.closest("button");
-  if (!btn) return;
-
-  const t = (btn.textContent || "").replace(/\s+/g, " ").trim();
-  const meta = document.getElementById("ai-meta");
-  const reply = document.getElementById("ai-reply");
-  const keyEl = document.getElementById("api-key");
-  const modelEl = document.getElementById("ai-model");
-  const storeEl = document.getElementById("store-name");
-  const promptEl = document.getElementById("ai-prompt");
-
-  function getHeaders(isJson = true) {
-    const h = {};
-    if (isJson) h["Content-Type"] = "application/json";
-    const k = (keyEl && keyEl.value ? keyEl.value : "").trim();
-    if (k) h["X-API-Key"] = k;
-    return h;
-  }
-
-  async function readJsonSafe(res) {
-    const raw = await res.text();
-    try {
-      return JSON.parse(raw);
-    } catch (_) {
-      return { raw: raw };
-    }
-  }
-
-  if (t.includes("เช็กสถานะ / โควตา")) {
-    e.preventDefault();
-    if (meta) meta.textContent = "⏳ กำลังเช็กสถานะ AI / โควตา...";
-    if (reply) reply.textContent = "⏳ กำลังเรียก /api/ai/status ...";
-    try {
-      const res = await fetch("/api/ai/status", { headers: getHeaders(false) });
-      const data = await readJsonSafe(res);
-      if (meta) meta.textContent = (res.ok && data.ok !== false ? "✅ " : "⚠️ ") + "สถานะ AI (HTTP " + res.status + ")";
-      if (reply) reply.textContent = JSON.stringify(data, null, 2);
-    } catch (err) {
-      if (meta) meta.textContent = "❌ เชื่อมต่อ /api/ai/status ไม่ได้";
-      if (reply) reply.textContent = String(err);
-    }
-    return;
-  }
-
-  if (t.includes("สร้าง Store")) {
-    e.preventDefault();
-    if (meta) meta.textContent = "⏳ กำลังสร้าง Store...";
-    if (reply) reply.textContent = "⏳ กำลังเรียก /api/ai/file-search/stores ...";
-    try {
-      const res = await fetch("/api/ai/file-search/stores", {
-        method: "POST",
-        headers: getHeaders(true),
-        body: JSON.stringify({
-          display_name: "arran-knowledge-store",
-          embedding_model: "models/gemini-embedding-2"
-        })
-      });
-      const data = await readJsonSafe(res);
-      if (data && data.store_name && storeEl) {
-        storeEl.value = data.store_name;
-        try { localStorage.setItem("arran_gemini_store", data.store_name); } catch (_) {}
-      }
-      if (meta) meta.textContent = (res.ok && data.ok !== false ? "✅ " : "⚠️ ") + "สร้าง Store (HTTP " + res.status + ")";
-      if (reply) reply.textContent = JSON.stringify(data, null, 2);
-    } catch (err) {
-      if (meta) meta.textContent = "❌ สร้าง Store ไม่สำเร็จ";
-      if (reply) reply.textContent = String(err);
-    }
-    return;
-  }
-
-  if (t.includes("ส่งคำสั่ง Gemini")) {
-    e.preventDefault();
-    const msg = (promptEl && promptEl.value ? promptEl.value : "").trim();
-    if (!msg) {
-      if (reply) reply.textContent = "กรุณาพิมพ์ข้อความในช่องคำสั่ง Gemini ก่อนครับ";
-      return;
-    }
-    const mdl = (modelEl && modelEl.value) || "gemini-3.5-flash-lite";
-    const stName = (storeEl && storeEl.value ? storeEl.value : "").trim();
-    if (meta) meta.textContent = "⏳ กำลังส่งคำสั่งไปที่ " + mdl + "...";
-    if (reply) reply.textContent = "⏳ กำลังรอคำตอบจาก /api/ai/chat ...";
-    try {
-      const payload = {
-        message: msg,
-        model: mdl,
-        gemini_model: mdl,
-        provider: "gemini",
-        include_nodes: true
-      };
-      if (stName) {
-        payload.store_name = stName;
-        payload.store_names = [stName];
-      }
-      const res = await fetch("/api/ai/chat", {
-        method: "POST",
-        headers: getHeaders(true),
-        body: JSON.stringify(payload)
-      });
-      const data = await readJsonSafe(res);
-      if (meta) meta.textContent = (res.ok && data.ok !== false ? "✅ " : "⚠️ ") + "Gemini (HTTP " + res.status + ")";
-      if (reply) reply.textContent = data.reply || data.answer || data.text || JSON.stringify(data, null, 2);
-    } catch (err) {
-      if (meta) meta.textContent = "❌ ส่งคำสั่ง Gemini ไม่สำเร็จ";
-      if (reply) reply.textContent = String(err);
-    }
-    return;
-  }
-}, true);
-</script>
 </body>
 </html>
 """
@@ -1104,6 +1031,7 @@ def api_grid_command():
                     ),
                 )
                 _bp_conn.commit()
+            _snapshot_after_write()
         except Exception as _bp_err:
             print(f"[BLUEPRINT_LOG_SYNC] {_bp_err}")
         notify_line_safe(
@@ -1444,9 +1372,12 @@ def admin_deep():
         for f in required_files
     }
 
+    backup_info = _get_backup_status() if _get_backup_status else None
+
     return jsonify({
         "diagnostic": "DEEP_SYSTEM_CHECK",
         "files_integrity": files_check,
+        "backup_status": backup_info,
         "metrics": get_system_metrics(),
         "nodes": get_nodes()
     })
