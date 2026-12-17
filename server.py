@@ -89,7 +89,7 @@ ADMIN_TOKEN = (os.getenv("ADMIN_TOKEN") or "").strip()
 API_KEY = (os.getenv("API_KEY") or "").strip()
 DB_FILE = (os.getenv("NODES_DB_PATH") or "nodes.db").strip() or "nodes.db"
 
-_LAST_SNAPSHOT_TS = 0.0
+_LAST_SNAPSHOT_TS = time.monotonic()
 _SNAPSHOT_LOCK = threading.Lock()
 _SNAPSHOT_COOLDOWN_SEC = 30.0
 
@@ -678,7 +678,7 @@ if (storeInput) {
   });
 }
 
-// กันการกดปุ่มเบิ้ลและการยิงคำสั่ง POST ซ้ำในเสี้ยววินาที
+// กันการยิงคำสั่ง mutating ซ้ำในเสี้ยววินาทีโดยไม่ไป disable ปุ่มก่อนรัน handler
 const _inflightCommands = new Set();
 const _rawFetch = window.fetch.bind(window);
 window.fetch = async (input, init = {}) => {
@@ -708,23 +708,6 @@ window.fetch = async (input, init = {}) => {
     setTimeout(() => _inflightCommands.delete(lockKey), 500);
   }
 };
-
-document.addEventListener("click", (event) => {
-  const btn = event.target.closest("button");
-  if (!btn) return;
-  if (btn.dataset.arranBusy === "1") {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    return;
-  }
-  btn.dataset.arranBusy = "1";
-  const prevDisabled = btn.disabled;
-  btn.disabled = true;
-  setTimeout(() => {
-    btn.disabled = prevDisabled;
-    delete btn.dataset.arranBusy;
-  }, 900);
-}, true);
 
 const PHUKET_DEFAULT_NOTES = {
   "phuket-h1": "Guests: 4 · Power: 98% · Temp: 27°C · Villa Prime",
