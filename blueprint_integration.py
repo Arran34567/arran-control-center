@@ -219,6 +219,20 @@ def get_overview():
     })
 
 
+@blueprint_bp.get("/export")
+def export_blueprint():
+    conn = get_db()
+    cur = conn.cursor()
+    data = {
+        "pillars": [dict(r) for r in cur.execute("SELECT * FROM pillars ORDER BY pillar_order").fetchall()],
+        "subsystems": [dict(r) for r in cur.execute("SELECT * FROM subsystems ORDER BY id").fetchall()],
+        "tasks": [dict(r) for r in cur.execute("SELECT * FROM blueprint_tasks ORDER BY id DESC").fetchall()],
+        "logs": [dict(r) for r in cur.execute("SELECT * FROM blueprint_logs ORDER BY id DESC").fetchall()],
+    }
+    conn.close()
+    return jsonify({"ok": True, "blueprint": data})
+
+
 @blueprint_bp.post("/logs")
 def create_log():
     data = request.get_json(force=True)
