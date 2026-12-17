@@ -1,5 +1,9 @@
 import os
+import shutil
 import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
 from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
 blueprint_bp = Blueprint("master_blueprint", __name__, url_prefix="/api/blueprint")
@@ -256,6 +260,7 @@ def create_log():
     conn.commit()
     new_id = cur.lastrowid
     conn.close()
+    save_blueprint_snapshot()
     return jsonify({"id": new_id, "status": "recorded"}), 201
 
 
@@ -276,6 +281,7 @@ def create_task():
     conn.commit()
     new_id = cur.lastrowid
     conn.close()
+    save_blueprint_snapshot()
     return jsonify({"id": new_id, "status": "created"}), 201
 
 
@@ -304,6 +310,7 @@ def update_subsystem_status(code):
     if updated == 0:
         return jsonify({"error": "Subsystem not found"}), 404
 
+    save_blueprint_snapshot()
     if request.is_json:
         return jsonify({"code": code, "status": new_status})
     return redirect(url_for("master_blueprint.blueprint_view"))
@@ -333,6 +340,7 @@ def update_task_status(task_id):
     if updated == 0:
         return jsonify({"error": "Task not found"}), 404
 
+    save_blueprint_snapshot()
     if request.is_json:
         return jsonify({"id": task_id, "status": new_status})
     return redirect(url_for("master_blueprint.blueprint_view"))
@@ -399,4 +407,147 @@ def quick_action():
         """, (code, f"[{grid_node}] {message}"))
     conn.commit()
     conn.close()
+    save_blueprint_snapshot()
     return redirect(url_for("master_blueprint.blueprint_view"))
+
+
+# =====================================================================
+# ระบบสำรองและกู้คืนฐานข้อมูล SQLite อัตโนมัติ (รองรับ server.py)
+# =====================================================================
+
+try:
+    from backup_manager import BackupManager as _ExternalBackupManager
+except Exception:
+    _ExternalBackupManager = None
+
+
+class _BlueprintBackupHelper:
+    def __init__(self, keep_last: int = 15) -> None:
+        base_dir = Path(os.getenv("ARRAN_DATA_DIR") or ".").resolve()
+        candidates = [
+            Path(DB_PATH).resolve() if not os.path.isabs(DB_PATH) else Path(DB_PATH),
+            base_dir / ((os.getenv("NODES_DB_PATH") or "nodes.db").strip() or "nodes.db"),
+            base_dir / "blueprint.db",
+            base_dir / "youtube_analytics.db",
+        ]
+        unique_dbs: list[Path] = []
+        seen: set[str] = set()
+        for p in candidates:
+            key = str(p.resolve())
+            if key not in seen:
+                seen.add(key)
+                unique_dbs.append(p)
+        self.db_paths = unique_dbs
+
+        self.backup_dir = Path(
+            (os.getenv("DB_BACKUP_DEST") or os.getenv("ARRAN_BACKUP_DIR") or "/tmp/arran_sqlite_backups").strip()
+        ).resolve()
+        self.backup_dir.mkdir(parents=True, exist_ok=True)
+        self.keep_last = keep_last
+
+    def _latest_snapshot(self, db_path: Path) -> Path | None:
+        stem = db_path.stem
+        ext = db_path.suffix or ".db"
+        matches = [
+            p for p in self.backup_dir.glob(f"{stem}*{ext}*")
+            if p.is_file() and p.stat().st_size > 0 and p.resolve() != db_path.resolve()
+        ]
+        if not matches:
+            return None
+        matches.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        return matches[0]
+
+    def _prune_old(self, db_path: Path) -> None:
+        stem = db_path.stem
+        ext = db_path.suffix or ".db"
+        matches = [
+            p for p in self.backup_dir.glob(f"{stem}*{ext}*")
+            if p.is_file() and p.resolve() != db_path.resolve()
+        ]
+        matches.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        for old_file in matches[self.keep_last:]:
+            try:
+                old_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def backup_all(self) -> list[str]:
+        saved: list[str] = []
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        for db_path in self.db_paths:
+            if not db_path.exists() or db_path.stat().st_size == 0:
+                continue
+            out_path = self.backup_dir / f"{db_path.stem}_{stamp}{db_path.suffix or '.db'}"
+            src = sqlite3.connect(str(db_path))
+            dst = sqlite3.connect(str(out_path))
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
+            self._prune_old(db_path)
+            saved.append(str(out_path))
+        return saved
+
+    def restore_all_if_needed(self) -> list[str]:
+        restored: list[str] = []
+        for db_path in self.db_paths:
+            if db_path.exists() and db_path.stat().st_size > 0:
+                continue
+            latest = self._latest_snapshot(db_path)
+            if latest:
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(latest, db_path)
+                restored.append(str(db_path))
+        return restored
+
+    def status_report(self) -> dict:
+        return {
+            "backup_dir": str(self.backup_dir),
+            "databases": [
+                {
+                    "db": str(p),
+                    "exists": p.exists(),
+                    "size_bytes": p.stat().st_size if p.exists() else 0,
+                    "latest_backup": str(self._latest_snapshot(p)) if self._latest_snapshot(p) else None,
+                }
+                for p in self.db_paths
+            ],
+        }
+
+
+_bp_backup_instance = None
+
+
+def _get_bp_backup_instance():
+    global _bp_backup_instance
+    if _bp_backup_instance is None:
+        if _ExternalBackupManager is not None:
+            try:
+                _bp_backup_instance = _ExternalBackupManager()
+                return _bp_backup_instance
+            except Exception:
+                pass
+        _bp_backup_instance = _BlueprintBackupHelper()
+    return _bp_backup_instance
+
+
+def restore_and_sync_databases() -> dict:
+    """เรียกก่อนเปิดใช้งานฐานข้อมูลตอนเริ่มแอป"""
+    mgr = _get_bp_backup_instance()
+    restored = mgr.restore_all_if_needed()
+    backed_up = mgr.backup_all()
+    return {
+        "ok": True,
+        "restored": restored,
+        "backed_up": backed_up,
+    }
+
+
+def save_blueprint_snapshot() -> list[str]:
+    """เรียกหลังมีการบันทึก/อัปเดตสถานะโหนด, Blueprint, Task หรือ Log"""
+    return _get_bp_backup_instance().backup_all()
+
+
+def get_backup_status() -> dict:
+    return _get_bp_backup_instance().status_report()
