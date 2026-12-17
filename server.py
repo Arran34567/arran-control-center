@@ -49,6 +49,13 @@ try:
 except Exception as e:
     print(f"[AI_ROUTES] Warning: {e}")
 
+try:
+    from blueprint_integration import blueprint_bp, init_blueprint_db
+    init_blueprint_db()
+    app.register_blueprint(blueprint_bp)
+except Exception as e:
+    print(f"[MASTER_BLUEPRINT] Warning: {e}")
+
 
 @app.after_request
 def add_cors_headers(response):
@@ -525,6 +532,7 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
 <a href="/api/nodes">/api/nodes</a>
 <a href="/api/events">/api/events</a>
 <a href="/api/youtube">/api/youtube</a>
+<a href="/api/blueprint/view">🧭 Master Blueprint</a>
 <a href="/admin">/admin</a>
 <a href="/admin/deep">/admin/deep</a>
 <a href="/static/todo.html">📝 To-Do</a>
@@ -1388,6 +1396,7 @@ def admin():
             "/api/nodes",
             "/api/nodes/check",
             "/api/events",
+            "/api/blueprint/view",
             "/admin",
             "/admin/deep"
         ]
