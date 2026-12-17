@@ -968,10 +968,42 @@ async function sendAi() {
   }
 }
 
+function bindGeminiActionsSafe() {
+  const map = [
+    { selector: 'button[onclick*="createStore"]', fn: createStore, label: "สร้าง Store" },
+    { selector: 'button[onclick*="sendAi"]', fn: sendAi, label: "ส่งคำสั่ง Gemini" },
+    { selector: 'button[onclick*="checkAiStatus"]', fn: checkAiStatus, label: "เช็กสถานะ / โควตา" }
+  ];
+
+  map.forEach(({ selector, fn, label }) => {
+    const btn = document.querySelector(selector);
+    if (!btn || btn.dataset.geminiReady === "1") return;
+    btn.dataset.geminiReady = "1";
+    btn.disabled = false;
+    btn.removeAttribute("disabled");
+    btn.style.pointerEvents = "auto";
+    btn.addEventListener("click", async (ev) => {
+      ev.preventDefault();
+      const meta = document.getElementById("ai-meta");
+      const reply = document.getElementById("ai-reply");
+      if (meta) meta.textContent = "⏳ กำลังเรียกใช้งาน: " + label;
+      if (reply) reply.textContent = "กำลังประมวลผล: " + label + "...";
+      try {
+        await fn();
+      } catch (err) {
+        if (meta) meta.textContent = "❌ ข้อผิดพลาด: " + err;
+        if (reply) reply.textContent = String(err);
+      }
+    });
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   selectPhuketNode("phuket-h1", PHUKET_DEFAULT_NOTES["phuket-h1"], false);
   loadPhuketLiveStatus();
+  bindGeminiActionsSafe();
 });
+bindGeminiActionsSafe();
 </script>
 </body>
 </html>
