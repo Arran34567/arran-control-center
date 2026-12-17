@@ -5,6 +5,7 @@ import platform
 import sqlite3
 import secrets
 import tempfile
+import threading
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -88,6 +89,10 @@ ADMIN_TOKEN = (os.getenv("ADMIN_TOKEN") or "").strip()
 API_KEY = (os.getenv("API_KEY") or "").strip()
 DB_FILE = (os.getenv("NODES_DB_PATH") or "nodes.db").strip() or "nodes.db"
 
+_LAST_SNAPSHOT_TS = 0.0
+_SNAPSHOT_LOCK = threading.Lock()
+_SNAPSHOT_COOLDOWN_SEC = 30.0
+
 
 def _connect_db():
     conn = sqlite3.connect(DB_FILE, timeout=10)
@@ -95,8 +100,15 @@ def _connect_db():
     return conn
 
 
-def _snapshot_after_write():
-    if _save_blueprint_snapshot:
+def _snapshot_after_write(force: bool = False):
+    global _LAST_SNAPSHOT_TS
+    if not _save_blueprint_snapshot:
+        return
+    with _SNAPSHOT_LOCK:
+        now = time.monotonic()
+        if not force and (now - _LAST_SNAPSHOT_TS) < _SNAPSHOT_COOLDOWN_SEC:
+            return
+        _LAST_SNAPSHOT_TS = now
         try:
             _save_blueprint_snapshot()
         except Exception as exc:
@@ -187,7 +199,7 @@ def get_nodes():
         return {row["id"]: dict(row) for row in rows}
 
 
-def save_node(node_id, node_data):
+def save_node(node_id, node_data, trigger_snapshot: bool = True):
     with _connect_db() as conn:
         conn.execute("""
             INSERT OR REPLACE INTO nodes (
@@ -210,7 +222,8 @@ def save_node(node_id, node_data):
             node_data["last_seen"]
         ))
         conn.commit()
-    _snapshot_after_write()
+    if trigger_snapshot:
+        _snapshot_after_write()
 
 
 # กู้คืนฐานข้อมูลจาก snapshot ล่าสุดก่อนสร้าง/เปิดตาราง เพื่อให้ข้อมูลอยู่รอดหลังรีสตาร์ต
@@ -361,9 +374,13 @@ NODES_REGISTRY = make_nodes_registry()
 
 def sync_default_nodes():
     current_db = get_nodes()
+    inserted_any = False
     for node_id, node_data in NODES_REGISTRY.items():
         if node_id not in current_db:
-            save_node(node_id, node_data)
+            save_node(node_id, node_data, trigger_snapshot=False)
+            inserted_any = True
+    if inserted_any:
+        _snapshot_after_write(force=True)
 
 
 sync_default_nodes()
