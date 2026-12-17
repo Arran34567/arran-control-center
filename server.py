@@ -1207,6 +1207,61 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
   });
 })();
 </script>
+<script>
+(function () {
+  async function renderPhuketLiveLines() {
+    const box = document.getElementById("phuket-live-box");
+    const meta = document.getElementById("grid-meta");
+    if (!box) return;
+
+    try {
+      const res = await fetch("/api/nodes", { cache: "no-store" });
+      const data = await res.json();
+      const rawNodes = (data && data.nodes) ? data.nodes : {};
+      const nodeMap = Array.isArray(rawNodes)
+        ? Object.fromEntries(rawNodes.map(n => [n.id, n]))
+        : rawNodes;
+
+      const ids = ["phuket-h1", "phuket-h2", "phuket-h3"];
+      box.innerHTML = ids.map((id) => {
+        const n = nodeMap[id] || {};
+        const st = (n.status || "ONLINE").toUpperCase();
+        const name = n.name || id;
+        const note = n.note || "-";
+        const color = st === "ONLINE" ? "#22c55e" : (st === "ALERT" ? "#f59e0b" : "#ef4444");
+        return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid #1e293b;">
+          <span><strong>${name}</strong> <span style="color:#94a3b8;">(${id})</span> · ${note}</span>
+          <span style="color:${color}; font-weight:bold; white-space:nowrap;">${st}</span>
+        </div>`;
+      }).join("");
+
+      if (meta) {
+        meta.textContent = "✅ อัปเดตสถานะสด H1–H3 เรียบร้อยแล้ว";
+      }
+    } catch (err) {
+      box.innerHTML = "<div style='color:#f59e0b;'>⚠️ โหลดสถานะ H1–H3 ไม่สำเร็จ — ลองกด 'รีเฟรชสถานะ H1–H3'</div>";
+      if (meta) {
+        meta.textContent = "❌ โหลดสถานะ H1–H3 พลาด: " + err;
+      }
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim();
+    if (txt.includes("รีเฟรชสถานะ H1–H3") || txt.includes("ส่งคำสั่งโหนดภูเก็ต") || txt.includes("ยิง ONLINE") || txt.includes("ยิง ALERT") || txt.includes("ยิง OFFLINE")) {
+      setTimeout(renderPhuketLiveLines, 350);
+    }
+  });
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", renderPhuketLiveLines);
+  } else {
+    renderPhuketLiveLines();
+  }
+})();
+</script>
 </body>
 </html>
 """
