@@ -1087,6 +1087,25 @@ def api_grid_command():
         NODES_REGISTRY[node_id] = updated
         save_node(node_id, updated)
         log_event(node_id, "GRID_COMMAND", f"status={status} note={note}")
+        try:
+            from blueprint_integration import get_db as _bp_get_db
+            with _bp_get_db() as _bp_conn:
+                _bp_conn.execute(
+                    """
+                    INSERT INTO blueprint_logs (subsystem_code, grid_node, log_type, severity, message)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "GRIN",
+                        node_id,
+                        "grid_command",
+                        "normal" if status == "ONLINE" else "high",
+                        f"status={status} note={note}",
+                    ),
+                )
+                _bp_conn.commit()
+        except Exception as _bp_err:
+            print(f"[BLUEPRINT_LOG_SYNC] {_bp_err}")
         notify_line_safe(
             f"[ARRAN GRID] {PHUKET_NAMES[node_id]} | สถานะ: {status} | คำสั่ง: {note}"
         )
