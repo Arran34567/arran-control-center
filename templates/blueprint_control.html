@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Blueprint — Control Center</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 16px; }
+    h1, h2, h3 { margin: 0 0 8px; }
+    .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; }
+    .pill-tag { display: inline-block; background: #0ea5e9; color: #082f49; font-weight: 700; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; margin-bottom: 6px; }
+    .sub-item { background: #0f172a; border-radius: 8px; padding: 10px; margin-top: 8px; border-left: 3px solid #38bdf8; }
+    .code { font-weight: 700; color: #7dd3fc; }
+    .status { font-size: 0.75rem; padding: 2px 6px; border-radius: 6px; background: #334155; color: #f8fafc; float: right; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; margin-bottom: 18px; }
+    input, select, button { padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; margin: 4px 4px 4px 0; }
+    button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0369a1; }
+  </style>
+</head>
+<body>
+  <h1>Master Blueprint — Aran Kahapana (Arran)</h1>
+  <div class="sub">Global Rights Systems • Phuket Grid Control Center ({{ pillars|length }} เสาหลัก / {{ subsystems|length }} ระบบย่อย)</div>
+
+  {% if pillar_summary %}
+  <div class="grid" style="margin-bottom: 18px;">
+    {% for item in pillar_summary %}
+      <div class="card">
+        <span class="pill-tag">PILLAR {{ item.pillar_order }}</span>
+        <div style="font-weight: 700; font-size: 0.95rem;">{{ item.name_en }}</div>
+        <div class="sub" style="margin-bottom: 8px;">{{ item.name_th }}</div>
+        <div style="font-size: 0.85rem;">
+          ระบบย่อยเปิดใช้: <strong>{{ item.active_count }} / {{ item.sub_total }}</strong><br />
+          งานที่เสร็จแล้ว: <strong>{{ item.done_count }} / {{ item.task_total }}</strong>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="panel">
+    <h3>เพิ่มงาน / บันทึกสถานะเข้าระบบย่อย</h3>
+    <form method="post" action="/api/blueprint/quick-action">
+      <select name="action_type">
+        <option value="task">เพิ่มงาน (To-Do)</option>
+        <option value="log">บันทึกสัญญาณ / Log</option>
+      </select>
+      <select name="subsystem_code" required>
+        {% for s in subsystems %}
+          <option value="{{ s.code }}">{{ s.code }} — {{ s.full_name }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="grid_node" placeholder="โหนด เช่น node-01 หรือ control-center" value="control-center" />
+      <input type="text" name="message" placeholder="รายละเอียดงานหรือข้อความบันทึก..." required style="min-width: 240px;" />
+      <button type="submit">บันทึก</button>
+    </form>
+  </div>
+
+  <div class="grid">
+    {% for p in pillars %}
+      <div class="card">
+        <span class="pill-tag">PILLAR {{ p.pillar_order }}</span>
+        <h2>{{ p.name_en }}</h2>
+        <div class="sub">{{ p.name_th }} — {{ p.core_focus }}</div>
+
+        {% for s in subsystems if s.pillar_id == p.id %}
+          <div class="sub-item">
+            <span class="status">{{ s.status }}</span>
+            <div class="code">{{ s.code }}</div>
+            <div style="font-size: 0.9rem; font-weight: 600;">{{ s.full_name }}</div>
+            <div style="font-size: 0.8rem; color: #cbd5e1; margin-top: 4px;">{{ s.role_summary }}</div>
+            <form method="post" action="/api/blueprint/subsystems/{{ s.code }}/status" style="margin-top: 6px;">
+              <select name="status">
+                <option value="concept" {% if s.status == 'concept' %}selected{% endif %}>concept</option>
+                <option value="planned" {% if s.status == 'planned' %}selected{% endif %}>planned</option>
+                <option value="active" {% if s.status == 'active' %}selected{% endif %}>active</option>
+                <option value="paused" {% if s.status == 'paused' %}selected{% endif %}>paused</option>
+              </select>
+              <button type="submit">อัปเดตสถานะ</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="grid" style="margin-top: 18px;">
+    <div class="card">
+      <h3>รายการงานที่ผูกกับระบบย่อย (Tasks)</h3>
+      {% for t in tasks %}
+        <div class="sub-item">
+          <span class="status">{{ t.status }}</span>
+          <div class="code">{{ t.subsystem_code }} • {{ t.phase }}</div>
+          <div style="font-size: 0.9rem; margin-top: 4px;">{{ t.title }}</div>
+          <form method="post" action="/api/blueprint/tasks/{{ t.id }}/status" style="margin-top: 6px;">
+            <select name="status">
+              <option value="todo" {% if t.status == 'todo' %}selected{% endif %}>todo</option>
+              <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>in_progress</option>
+              <option value="done" {% if t.status == 'done' %}selected{% endif %}>done</option>
+            </select>
+            <button type="submit">อัปเดตงาน</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="sub">ยังไม่มีรายการงาน</div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h3>บันทึกสัญญาณ / ความคืบหน้าล่าสุด (Logs)</h3>
+      {% for l in logs %}
+        <div class="sub-item">
+          <span class="status">{{ l.grid_node or 'grid' }}</span>
+          <div class="code">{{ l.subsystem_code }} • {{ l.log_type }}</div>
+          <div style="font-size: 0.9rem; margin-top: 4px;">{{ l.message }}</div>
+        </div>
+      {% else %}
+        <div class="sub">ยังไม่มีบันทึกสัญญาณ</div>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>
