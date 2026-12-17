@@ -527,6 +527,7 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
 <a href="/api/youtube">/api/youtube</a>
 <a href="/admin">/admin</a>
 <a href="/admin/deep">/admin/deep</a>
+<a href="/static/todo.html">📝 To-Do</a>
 
 <div class="ai-box">
   <h3>🏝️ PHUKET GRID COMMAND (H1 / H2 / H3)</h3>
