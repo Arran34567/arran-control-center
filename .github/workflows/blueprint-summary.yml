@@ -1,0 +1,70 @@
+name: Blueprint Daily Summary
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backups/blueprint-*.json"
+  workflow_dispatch:
+    inputs:
+      json_file:
+        description: "Path to blueprint JSON file"
+        required: true
+        default: "backups/blueprint-2026-12-18.json"
+
+permissions:
+  contents: write
+
+jobs:
+  render-summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate daily Markdown summary
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          input_arg = os.environ.get("INPUT_JSON_FILE", "").strip()
+          if input_arg:
+              target = Path(input_arg)
+          else:
+              files = sorted(Path("backups").glob("blueprint-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+              if not files:
+                  raise SystemExit("No backups/blueprint-*.json found")
+              target = files[0]
+
+          data = json.loads(target.read_text(encoding="utf-8"))
+          exported_at = (data.get("exported_at") or "")[:10] or "latest"
+          out_path = Path("reports") / f"{exported_at}.md"
+          subprocess.run(
+              ["python", "scripts/export_to_md.py", str(target), str(out_path)],
+              check=True,
+          )
+          print(f"GENERATED={out_path}")
+          PY
+        env:
+          INPUT_JSON_FILE: ${{ inputs.json_file }}
+
+      - name: Commit updated report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          if git diff --staged --quiet; then
+            echo "No report changes to commit"
+          else
+            git commit -m "chore: update daily Master Blueprint summary"
+            git push
+          fi
