@@ -26,7 +26,7 @@ def _get_keep_days() -> int:
 
 SOURCE = os.getenv("BACKUP_SOURCE", ".").strip() or "."
 DEST = os.getenv("BACKUP_DEST", "./backups").strip() or "./backups"
-DB_DEST = os.getenv("DB_BACKUP_DEST", "./db_backups").strip() or "./db_backups"
+DB_DEST = os.getenv("DB_BACKUP_DEST", "/tmp/db_backups").strip() or "/tmp/db_backups"
 KEEP_DAYS = _get_keep_days()
 
 SKIP_DIRS = {".git", "__pycache__", ".venv", "venv", "node_modules", "backups", "db_backups"}
@@ -70,12 +70,50 @@ def _prune_old_files(folder: str, keep_days: int) -> int:
     return removed_count
 
 
+def _db_has_meaningful_state(db_path: Path) -> bool:
+    if not db_path.exists() or db_path.stat().st_size == 0:
+        return False
+    conn = sqlite3.connect(str(db_path), timeout=10)
+    try:
+        tables = {
+            r[0]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if "subsystems" in tables:
+            non_concept = conn.execute(
+                "SELECT COUNT(*) FROM subsystems WHERE lower(status) != 'concept'"
+            ).fetchone()[0]
+            if non_concept > 0:
+                return True
+        if "blueprint_tasks" in tables:
+            if conn.execute("SELECT COUNT(*) FROM blueprint_tasks").fetchone()[0] > 0:
+                return True
+        if "blueprint_logs" in tables:
+            log_cnt = conn.execute(
+                """
+                SELECT COUNT(*) FROM blueprint_logs
+                WHERE message NOT LIKE '%db.backup%'
+                  AND message NOT LIKE '%ai.analyze%'
+                """
+            ).fetchone()[0]
+            if log_cnt > 0:
+                return True
+        if "nodes" in tables:
+            if conn.execute("SELECT COUNT(*) FROM nodes").fetchone()[0] > 0:
+                return True
+        return False
+    except Exception:
+        return False
+    finally:
+        conn.close()
+
+
 def _backup_single_sqlite(src_db: str, out_dir: str, stamp: str) -> str:
     base_name = os.path.splitext(os.path.basename(src_db))[0]
     ext = os.path.splitext(src_db)[1] or ".db"
     dst_db = os.path.join(out_dir, f"{base_name}_{stamp}{ext}")
-    src_conn = sqlite3.connect(src_db)
-    dst_conn = sqlite3.connect(dst_db)
+    src_conn = sqlite3.connect(src_db, timeout=30)
+    dst_conn = sqlite3.connect(dst_db, timeout=30)
     try:
         src_conn.backup(dst_conn)
     finally:
@@ -88,13 +126,20 @@ def backup_sqlite_dbs(
     source_dir: str = SOURCE,
     db_dest_dir: str = DB_DEST,
     keep_days: int = KEEP_DAYS,
+    extra_db_paths: Optional[List[Path]] = None,
+    allow_overwrite_empty: bool = True,
 ) -> list[str]:
-    """สำรองไฟล์ฐานข้อมูล SQLite ทั้งหมดที่พบใน source_dir แบบปลอดภัย"""
+    """สำรองไฟล์ฐานข้อมูล SQLite ทั้งหมดที่พบใน source_dir และ extra_db_paths แบบปลอดภัย"""
     os.makedirs(db_dest_dir, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     db_dest_abs = os.path.abspath(db_dest_dir)
     dest_abs = os.path.abspath(DEST)
     backed_up: list[str] = []
+    seen_sources: set[str] = set()
+
+    candidates: List[Path] = []
+    if extra_db_paths:
+        candidates.extend(extra_db_paths)
 
     for root, dirs, files in os.walk(source_dir):
         dirs[:] = [d for d in dirs if not _should_skip_dir(d)]
@@ -103,12 +148,27 @@ def backup_sqlite_dbs(
             continue
         for fname in files:
             if fname.endswith(DB_EXTENSIONS):
-                src_full = os.path.join(root, fname)
-                if os.path.getsize(src_full) == 0:
-                    continue
-                saved = _backup_single_sqlite(src_full, db_dest_dir, stamp)
-                backed_up.append(saved)
-                print(f"DB Backup OK: {saved}")
+                candidates.append(Path(root) / fname)
+
+    for src_path in candidates:
+        resolved = src_path.resolve()
+        key = str(resolved)
+        if key in seen_sources or not resolved.is_file() or resolved.stat().st_size == 0:
+            continue
+        seen_sources.add(key)
+
+        if not allow_overwrite_empty and resolved.stem in {"phuket_grid", "blueprint"}:
+            existing = sorted(
+                Path(db_dest_dir).glob(f"{resolved.stem}_*{resolved.suffix or '.db'}"),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            if existing and _db_has_meaningful_state(existing[0]) and not _db_has_meaningful_state(resolved):
+                continue
+
+        saved = _backup_single_sqlite(str(resolved), db_dest_dir, stamp)
+        backed_up.append(saved)
+        print(f"DB Backup OK: {saved}")
 
     removed_db = _prune_old_files(db_dest_dir, keep_days)
     if backed_up:
@@ -136,9 +196,11 @@ class BackupManager:
         if db_paths:
             self.db_paths = [Path(p).resolve() for p in db_paths]
         else:
-            env_grid_db = (os.getenv("DB_PATH") or os.getenv("BLUEPRINT_DB_PATH") or "").strip()
+            env_grid_db = (os.getenv("BLUEPRINT_DB_PATH") or os.getenv("DB_PATH") or "").strip()
             env_nodes_db = (os.getenv("NODES_DB_PATH") or "").strip()
-            raw_candidates: List[Path] = []
+            raw_candidates: List[Path] = [
+                Path("/tmp/phuket_grid.db"),
+            ]
             if env_nodes_db:
                 raw_candidates.append(
                     Path(env_nodes_db) if os.path.isabs(env_nodes_db) else self.source_dir / env_nodes_db
@@ -178,19 +240,27 @@ class BackupManager:
         valid.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return valid[0]
 
-    def backup_all(self) -> List[str]:
+    def backup_all(self, allow_overwrite_empty: bool = True) -> List[str]:
         return backup_sqlite_dbs(
             source_dir=str(self.source_dir),
             db_dest_dir=str(self.db_backup_dir),
             keep_days=self.keep_days,
+            extra_db_paths=self.db_paths,
+            allow_overwrite_empty=allow_overwrite_empty,
         )
 
     def restore_if_needed(self, db_path: Path) -> bool:
-        """กู้คืนฐานข้อมูลจากไฟล์สำรองล่าสุด หากไฟล์หลักหายหรือขนาด 0 byte"""
-        if db_path.exists() and db_path.stat().st_size > 0:
-            return False
+        """กู้คืนฐานข้อมูลจากไฟล์สำรองล่าสุด หากไฟล์หลักหาย ขนาด 0 หรือยังเป็นค่าว่าง/concept ล้วน"""
         latest = self._latest_db_backup(db_path)
         if not latest:
+            return False
+        missing_or_empty = not db_path.exists() or db_path.stat().st_size == 0
+        stale_blueprint = (
+            db_path.stem in {"phuket_grid", "blueprint"}
+            and _db_has_meaningful_state(latest)
+            and not _db_has_meaningful_state(db_path)
+        )
+        if not (missing_or_empty or stale_blueprint):
             return False
         db_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(latest, db_path)
@@ -213,6 +283,7 @@ class BackupManager:
                     "db": str(path),
                     "exists": path.exists(),
                     "size_bytes": path.stat().st_size if path.exists() else 0,
+                    "has_meaningful_state": _db_has_meaningful_state(path),
                     "latest_backup": str(latest) if latest else None,
                 }
             )
@@ -246,7 +317,7 @@ def run_backup(include_db: bool = True) -> str:
                     z.write(full, rel)
 
         print(f"Backup OK: {zip_path}")
-        db_files = backup_sqlite_dbs() if include_db else []
+        db_files = backup_sqlite_dbs(extra_db_paths=[Path("/tmp/phuket_grid.db")]) if include_db else []
         removed_count = _prune_old_files(DEST, KEEP_DAYS)
         _notify_hub(
             "ONLINE",
