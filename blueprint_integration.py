@@ -644,6 +644,43 @@ def update_task_status(task_id: int):
     return redirect(url_for("master_blueprint.blueprint_view"))
 
 
+@blueprint_bp.route("/tasks/<int:task_id>", methods=["DELETE"])
+@blueprint_bp.route("/tasks/<int:task_id>/delete", methods=["POST"])
+def delete_blueprint_task(task_id: int):
+    ensure_blueprint_seeded()
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, subsystem_code, title, status FROM blueprint_tasks WHERE id = ?",
+            (task_id,),
+        ).fetchone()
+        if not row:
+            return jsonify({"ok": False, "error": "TASK_NOT_FOUND"}), 404
+
+        conn.execute("DELETE FROM blueprint_tasks WHERE id = ?", (task_id,))
+        conn.execute(
+            """
+            INSERT INTO blueprint_logs (subsystem_code, grid_node, log_type, severity, message)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                row["subsystem_code"],
+                "control-center",
+                "task_delete",
+                "normal",
+                f"deleted task #{task_id}: {row['title']}",
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    saved = save_blueprint_snapshot()
+    if request.is_json or request.method == "DELETE":
+        return jsonify({"ok": True, "deleted_id": task_id, "saved": saved}), 200
+    return redirect(url_for("master_blueprint.blueprint_view"))
+
+
 @blueprint_bp.route("/view", methods=["GET"])
 def blueprint_view():
     data = _build_overview_payload()
@@ -759,18 +796,20 @@ class _BlueprintBackupHelper:
         }
 
 
-_bp_backup_instance: _BlueprintBackupHelper | None = None
+_bp_backup_instance: Any = None
 
 
-def _get_bp_backup_instance() -> _BlueprintBackupHelper:
+def _get_bp_backup_instance() -> Any:
     global _bp_backup_instance
     if _bp_backup_instance is None:
         if _ExternalBackupManager is not None:
             try:
-                _bp_backup_instance = _ExternalBackupManager()
-                return _bp_backup_instance
-            except Exception:
-                pass
+                mgr = _ExternalBackupManager()
+                if hasattr(mgr, "restore_all_if_needed") and hasattr(mgr, "status_report"):
+                    _bp_backup_instance = mgr
+                    return _bp_backup_instance
+            except Exception as exc:
+                print(f"[BACKUP_MANAGER_FALLBACK] {exc}")
         _bp_backup_instance = _BlueprintBackupHelper()
     return _bp_backup_instance
 
@@ -779,7 +818,10 @@ def restore_and_sync_databases() -> dict[str, Any]:
     """เรียกก่อนเปิดใช้งานฐานข้อมูลตอนเริ่มแอป (ไม่ทับ snapshot ด้วย DB ที่ยังไม่ active)"""
     mgr = _get_bp_backup_instance()
     restored = mgr.restore_all_if_needed()
-    backed_up = mgr.backup_all(allow_overwrite_empty=False)
+    try:
+        backed_up = mgr.backup_all(allow_overwrite_empty=False)
+    except TypeError:
+        backed_up = mgr.backup_all()
     return {
         "ok": True,
         "restored": restored,
@@ -789,7 +831,11 @@ def restore_and_sync_databases() -> dict[str, Any]:
 
 def save_blueprint_snapshot() -> list[str]:
     """เรียกหลังมีการบันทึก/อัปเดตสถานะโหนด, Blueprint, Task หรือ Log"""
-    return _get_bp_backup_instance().backup_all(allow_overwrite_empty=True)
+    mgr = _get_bp_backup_instance()
+    try:
+        return mgr.backup_all(allow_overwrite_empty=True)
+    except TypeError:
+        return mgr.backup_all()
 
 
 def get_backup_status() -> dict[str, Any]:
