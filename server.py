@@ -428,7 +428,6 @@ def load_arun_status():
         "system": "ARUN ระบบจริง",
         "version": "v1.4-production"
     }
-
     if os.path.exists(status_file):
         try:
             with open(status_file, "r", encoding="utf-8") as f:
@@ -437,7 +436,6 @@ def load_arun_status():
                 default_data.update(data)
         except Exception as e:
             default_data["file_warning"] = str(e)
-
     return default_data
 
 
@@ -449,7 +447,6 @@ def get_system_metrics():
         "python_version": platform.python_version(),
         "timestamp": utc_now_iso()
     }
-
     if psutil:
         try:
             metrics["cpu_percent"] = psutil.cpu_percent(interval=0.1)
@@ -460,7 +457,6 @@ def get_system_metrics():
             metrics["disk_percent"] = disk.percent
         except Exception as e:
             metrics["psutil_warning"] = str(e)
-
     return metrics
 
 
@@ -489,11 +485,9 @@ def _fetch_youtube_stats():
     )
     with urllib.request.urlopen(api_url, timeout=5) as resp:
         payload = json.loads(resp.read().decode())
-
     items = payload.get("items") or []
     if not items:
         raise RuntimeError(f"Channel not found: {ch_id}")
-
     stats = items[0].get("statistics") or {}
     subs = int(stats.get("subscriberCount", 0) or 0)
     views = int(stats.get("viewCount", 0) or 0)
@@ -923,6 +917,7 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
   <a href="/admin">/admin</a>
   <a href="/admin/deep">/admin/deep</a>
   <a href="/static/todo.html">📝 To-Do</a>
+  <a href="/verified">🛰️ Verified</a>
 </div>
 
 <div class="ai-box">
@@ -992,6 +987,35 @@ __ARRAN_SCRIPT__
 </body>
 </html>
 """
+
+VERIFIED_HTML = """<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARRAN VERIFIED - อารัญ คหาปนะ</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#0a0a0a;color:#fff;text-align:center;padding:20px}
+.card{max-width:520px;margin:20px auto;background:#111;border:2px solid #FFD700;border-radius:20px;padding:24px}
+.radar{width:120px;height:120px;border-radius:50%;border:3px solid #FFD700;margin:15px auto;display:flex;align-items:center;justify-content:center;font-size:48px}
+h1{color:#FFD700}
+.code{background:#000;border:1px dashed #FFD700;padding:12px;border-radius:10px;margin:15px 0;font-size:18px;word-break:break-word}
+.ok{color:#00FF88;font-weight:bold;font-size:20px}
+.meta{color:#bbb;font-size:13px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="card">
+<div class="radar">🛰️</div>
+<h1>✅ VERIFIED</h1>
+<p class="ok">● ระบบทำงานปกติ</p>
+<h2>อารัญ คหาปนะ</h2>
+<p>ARRAN CONTROL CENTER<br>พี่น้องไม่ทิ้งกัน<br>เจ้าของ: อารัญ คหาปนะ - สิทธิ์ขาดหนึ่งเดียว</p>
+<div class="code">@Aran2001 • @arran.ai • phuket-h1 / h2 / h3</div>
+<p class="meta">Master Blueprint: 16/16 ACTIVE<br>Status: ONLINE</p>
+</div>
+</body>
+</html>"""
 
 HUB_URL = (os.getenv("HUB_URL") or "https://arran-v14.onrender.com").rstrip("/")
 
@@ -1118,6 +1142,12 @@ def home():
         status=status,
         nodes_count=len(get_nodes())
     )
+
+
+@app.route("/verified")
+@limiter.exempt
+def verified_page():
+    return render_template_string(VERIFIED_HTML)
 
 
 @app.route("/health")
@@ -1372,6 +1402,7 @@ def admin():
         "status": load_arun_status(),
         "endpoints": [
             "/",
+            "/verified",
             "/health",
             "/api/status",
             "/api/youtube",
@@ -1401,7 +1432,6 @@ def admin_deep():
         "Procfile",
         "requirements.txt"
     ]
-
     files_check = {f: os.path.exists(f) for f in required_files}
     backup_info = _get_backup_status() if _get_backup_status else None
 
