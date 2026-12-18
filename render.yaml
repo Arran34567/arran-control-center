@@ -16,3 +16,9 @@ services:
         value: /tmp/phuket_grid.db
       - key: DB_BACKUP_DEST
         value: /tmp/db_backups
+      - key: AUTO_WORKER_ENABLED
+        value: "1"
+      - key: AUTO_WORKER_INTERVAL
+        value: "300"
+      - key: AUTO_AI_EXECUTE
+        value: "0"
