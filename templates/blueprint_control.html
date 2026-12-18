@@ -116,18 +116,26 @@
     <div class="card">
       <h3>รายการงานที่ผูกกับระบบย่อย (Tasks)</h3>
       {% for t in tasks %}
-        <div class="sub-item">
+        <div class="sub-item" id="task-row-{{ t.id }}">
           <span class="status">{{ t.status }}</span>
-          <div class="code">{{ t.subsystem_code }} • {{ t.phase }}</div>
-          <div style="font-size: 0.9rem; margin-top: 4px;">{{ t.title }}</div>
-          <form method="post" action="/api/blueprint/tasks/{{ t.id }}/status" style="margin-top: 6px;">
-            <select name="status">
-              <option value="todo" {% if t.status == 'todo' %}selected{% endif %}>todo</option>
-              <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>in_progress</option>
-              <option value="done" {% if t.status == 'done' %}selected{% endif %}>done</option>
-            </select>
-            <button type="submit">อัปเดตงาน</button>
-          </form>
+          <div class="code">#{{ t.id }} • {{ t.subsystem_code }} • {{ t.phase }}</div>
+          <div style="font-size: 0.9rem; margin-top: 4px; word-break: break-word;">{{ t.title }}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+            <form method="post" action="/api/blueprint/tasks/{{ t.id }}/status" style="margin:0;display:inline-flex;gap:4px;align-items:center;">
+              <select name="status" style="margin:0;">
+                <option value="todo" {% if t.status == 'todo' %}selected{% endif %}>todo</option>
+                <option value="in_progress" {% if t.status == 'in_progress' %}selected{% endif %}>in_progress</option>
+                <option value="done" {% if t.status == 'done' %}selected{% endif %}>done</option>
+              </select>
+              <button type="submit" style="margin:0;">อัปเดตงาน</button>
+            </form>
+            <button
+              type="button"
+              onclick="deleteBlueprintTask({{ t.id }}, this)"
+              style="margin:0;background:#991b1b;color:#f8fafc;">
+              ลบงาน
+            </button>
+          </div>
         </div>
       {% else %}
         <div class="sub">ยังไม่มีรายการงาน</div>
@@ -196,6 +204,23 @@
       location.reload();
     } catch (err) {
       setActionStatus('ผิดพลาด: ' + (err.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ' : err.message));
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function deleteBlueprintTask(taskId, btn) {
+    if (!confirm('ยืนยันลบงาน #' + taskId + ' ใช่ไหมครับ?')) return;
+    if (btn) btn.disabled = true;
+    setActionStatus('กำลังลบงาน #' + taskId + '...');
+    try {
+      const r = await fetchWithTimeout('/api/blueprint/tasks/' + taskId, {
+        method: 'DELETE'
+      });
+      if (!r.ok) throw new Error(r.data.error || ('HTTP ' + r.status));
+      setActionStatus('ลบงาน #' + taskId + ' เรียบร้อย กำลังรีเฟรช...');
+      location.reload();
+    } catch (err) {
+      setActionStatus('ลบไม่สำเร็จ: ' + (err.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ' : err.message));
       if (btn) btn.disabled = false;
     }
   }
