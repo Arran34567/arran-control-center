@@ -621,6 +621,7 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
     <button type="button" class="sec" data-quick-status="ONLINE">ยิง ONLINE</button>
     <button type="button" class="amber" data-quick-status="ALERT">ยิง ALERT</button>
     <button type="button" class="sec" data-quick-status="OFFLINE">ยิง OFFLINE</button>
+    <button type="button" class="sec" id="btn-undo-grid" disabled>↩️ ย้อนกลับ (1 ครั้ง)</button>
   </div>
   <div id="grid-meta">สถานะคำสั่งโหนด: พร้อมใช้งาน</div>
   <div id="grid-reply">เลือกโหนด H1 / H2 / H3 แล้วกดส่งคำสั่งได้เลยครับ</div>
@@ -1250,7 +1251,14 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
     const btn = ev.target.closest("button");
     if (!btn) return;
     const txt = (btn.textContent || "").trim();
-    if (txt.includes("รีเฟรชสถานะ H1–H3") || txt.includes("ส่งคำสั่งโหนดภูเก็ต") || txt.includes("ยิง ONLINE") || txt.includes("ยิง ALERT") || txt.includes("ยิง OFFLINE")) {
+    if (
+      txt.includes("รีเฟรชสถานะ H1–H3") ||
+      txt.includes("ส่งคำสั่งโหนดภูเก็ต") ||
+      txt.includes("ยิง ONLINE") ||
+      txt.includes("ยิง ALERT") ||
+      txt.includes("ยิง OFFLINE") ||
+      txt.includes("ย้อนกลับ")
+    ) {
       setTimeout(renderPhuketLiveLines, 350);
     }
   });
@@ -1259,6 +1267,71 @@ button.amber{ background:#f59e0b; color:#0b0f19; }
     document.addEventListener("DOMContentLoaded", renderPhuketLiveLines);
   } else {
     renderPhuketLiveLines();
+  }
+})();
+</script>
+<script>
+(function () {
+  let canUndoOnce = false;
+
+  const undoBtn = document.getElementById("btn-undo-grid");
+  const gMeta = document.getElementById("grid-meta");
+  const gReply = document.getElementById("grid-reply");
+
+  function setUndoState(enabled) {
+    canUndoOnce = Boolean(enabled);
+    if (undoBtn) {
+      undoBtn.disabled = !canUndoOnce;
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim();
+    if (
+      txt.includes("ส่งคำสั่งโหนดภูเก็ต") ||
+      txt.includes("ยิง ONLINE") ||
+      txt.includes("ยิง ALERT") ||
+      txt.includes("ยิง OFFLINE")
+    ) {
+      setUndoState(true);
+    }
+  });
+
+  if (undoBtn) {
+    undoBtn.addEventListener("click", async function () {
+      if (!canUndoOnce) return;
+      setUndoState(false);
+
+      const nodeId = document.getElementById("grid-node")?.value || "phuket-h1";
+      if (gMeta) gMeta.textContent = "⏳ กำลังย้อนกลับคำสั่งล่าสุดของ " + nodeId + " (1 ครั้ง)...";
+
+      try {
+        const res = await fetch("/api/grid-undo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: nodeId })
+        });
+        const data = await res.json();
+        if (!res.ok || data.ok === false) {
+          if (gMeta) gMeta.textContent = "⚠️ ย้อนกลับไม่สำเร็จ (HTTP " + res.status + ")";
+          if (gReply) gReply.textContent = JSON.stringify(data, null, 2);
+          return;
+        }
+        if (gMeta) {
+          gMeta.textContent = "✅ ย้อนกลับ " + nodeId + " เป็น " + (data.reverted_to || "ONLINE") + " เรียบร้อยแล้ว (ใช้สิทธิ์ย้อนกลับครบ 1 ครั้ง)";
+        }
+        if (gReply) {
+          gReply.textContent = JSON.stringify(data, null, 2);
+        }
+        const refreshBtn = document.getElementById("btn-refresh-h13");
+        if (refreshBtn) refreshBtn.click();
+      } catch (err) {
+        if (gMeta) gMeta.textContent = "❌ ย้อนกลับผิดพลาด: " + err;
+        if (gReply) gReply.textContent = String(err);
+      }
+    });
   }
 })();
 </script>
@@ -1327,6 +1400,57 @@ def api_grid_command():
         )
 
         return jsonify({"ok": True, "node": updated}), 200
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 502
+
+
+@app.route("/api/grid-undo", methods=["POST"])
+@limiter.limit("20 per minute")
+def api_grid_undo():
+    payload = request.get_json(silent=True) or {}
+    node_id = (payload.get("id") or "").strip()
+
+    if node_id not in PHUKET_NAMES:
+        return jsonify({"ok": False, "error": "Invalid Phuket house node id"}), 400
+
+    try:
+        with _connect_db() as conn:
+            rows = conn.execute(
+                """
+                SELECT detail, created_at FROM events
+                WHERE node_id = ? AND event_type = 'GRID_COMMAND'
+                ORDER BY id DESC LIMIT 2
+                """,
+                (node_id,),
+            ).fetchall()
+
+        prev_status = "ONLINE"
+        prev_note = NODES_REGISTRY.get(node_id, {}).get("note") or f"Restored {node_id}"
+
+        if len(rows) >= 2:
+            prev_detail = rows[1]["detail"] or ""
+            if "status=" in prev_detail:
+                parts = prev_detail.split(" note=", 1)
+                st_part = parts[0].replace("status=", "", 1).strip().upper()
+                if st_part in ("ONLINE", "ALERT", "OFFLINE"):
+                    prev_status = st_part
+                if len(parts) == 2 and parts[1].strip():
+                    prev_note = parts[1].strip()
+
+        current = NODES_REGISTRY.get(node_id, {})
+        restored = {
+            "name": PHUKET_NAMES[node_id],
+            "role": current.get("role", "Phuket Grid"),
+            "url": current.get("url", ""),
+            "status": prev_status,
+            "note": f"[UNDO] {prev_note}",
+            "last_seen": utc_now_iso(),
+        }
+        NODES_REGISTRY[node_id] = restored
+        save_node(node_id, restored)
+        log_event(node_id, "GRID_UNDO", f"reverted_to={prev_status} note={prev_note}")
+
+        return jsonify({"ok": True, "node": restored, "reverted_to": prev_status}), 200
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 502
 
