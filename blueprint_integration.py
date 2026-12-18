@@ -38,6 +38,170 @@ try:
 except Exception:
     _ExternalBackupManager = None
 
+PILLARS_SEED = [
+    (
+        "P1", 1, "INTELLIGENCE & PROTECTION", "ข่าวกรองและการปกป้อง",
+        "ตรวจจับ วิเคราะห์ และปกป้องสิทธิผ่านข่าวกรอง การป้องกัน และความยืดหยุ่นต่อความเสี่ยง",
+        "Protection: Security & Safety",
+    ),
+    (
+        "P2", 2, "BALANCE & TRANSFORMATION", "ความสมดุลและการเปลี่ยนแปลง",
+        "สร้างสมดุลและขับเคลื่อนการเปลี่ยนแปลงไปสู่ความเป็นธรรมและความเท่าเทียม",
+        "Balance: Equity & Harmony",
+    ),
+    (
+        "P3", 3, "INNOVATION & EMPOWERMENT", "นวัตกรรมและการเสริมพลัง",
+        "จุดประกายนวัตกรรมและเสริมพลังให้แก่บุคคลและชุมชน",
+        "Innovation: Empowerment & Ideas",
+    ),
+    (
+        "P4", 4, "COLLABORATION & UNITY", "ความร่วมมือและความเป็นหนึ่งเดียว",
+        "รวมผู้มีส่วนได้ส่วนเสียและนำไปด้วยกันเพื่อโลกที่เป็นธรรมและกลมกลืน",
+        "Collaboration: Unity & Leadership",
+    ),
+    (
+        "P5", 5, "EXPANSION: FUTURE & ETERNITY", "การขยายขอบเขต: อนาคตและความเป็นนิรันดร์",
+        "ขยายขอบเขตให้พ้นพรมแดนเพื่อสร้างมรดกที่ยั่งยืน ข้ามรุ่น และระดับจักรวาล",
+        "Expansion: Future & Beyond",
+    ),
+    (
+        "P6", 6, "TRANSCENDENCE", "การก้าวข้ามขีดจำกัด",
+        "ก้าวข้ามขีดจำกัดและสอดประสานกับเป้าหมายสูงสุดสำหรับสรรพสิ่ง",
+        "Transcendence: Purpose & Infinity",
+    ),
+]
+
+SUBSYSTEMS_TEMPLATE = [
+    (
+        "P1", "GRIN", "Global Rights Intelligence Network",
+        "เครือข่ายตรวจจับสัญญาณเตือนล่วงหน้าและวิเคราะห์ข้อมูลความเสี่ยงด้านสิทธิ",
+        "ข้อมูลเหตุการณ์ สัญญาณความเสี่ยง และรายงานจากแหล่งที่เกี่ยวข้อง",
+        "รวบรวม -> คัดกรอง -> วิเคราะห์ระดับความเสี่ยง -> แจ้งเตือน",
+        "สัญญาณแจ้งเตือน (Alert) และรายงานวิเคราะห์ความเสี่ยง",
+        "ความเร็วในการตรวจจับ, ความแม่นยำในการจัดระดับ, ความครอบคลุม",
+    ),
+    (
+        "P1", "GRDS", "Global Rights Defense System",
+        "ระบบตอบสนองและป้องกันเชิงรุกเมื่อเกิดเหตุการณ์หรือภัยคุกคาม",
+        "สัญญาณแจ้งเตือนหรือเหตุการณ์ที่เกิดขึ้นจริงจาก GRIN",
+        "รับสัญญาณ -> ประเมินความรุนแรง -> เปิดใช้งานมาตรการ -> ติดตามฟื้นฟู",
+        "การระงับหรือลดผลกระทบเฉพาะหน้า และสถานะการแก้ไข",
+        "เวลาในการตอบสนอง, อัตราการลดความเสียหาย, ความต่อเนื่อง",
+    ),
+    (
+        "P1", "GRRS", "Global Rights Risk Shield",
+        "เกราะประเมินจุดอ่อน ความเปราะบาง และสร้างความยืดหยุ่นระยะยาว",
+        "แนวโน้มความเสี่ยงจาก GRIN และบทเรียนจากเหตุการณ์ใน GRDS",
+        "ค้นหาจุดอ่อน -> กำหนดมาตรการสำรอง/เกราะ -> ทบทวนอัปเดต",
+        "แผนลดความเปราะบางและเกราะป้องกันระยะยาว",
+        "ความพร้อมรับมือวิกฤต, ลดจุดอ่อนซ้ำซ้อน, ความยืดหยุ่นของระบบ",
+    ),
+    (
+        "P2", "GRHF", "Global Rights Harmony Framework",
+        "กรอบสร้างสมดุลระหว่างสิทธิ ความต้องการ และผลประโยชน์ของภาคส่วนต่าง ๆ",
+        "ข้อมูลความเสี่ยง/จุดเปราะบางจาก GRRS และจุดตึงเครียดระหว่างผู้มีส่วนได้ส่วนเสีย",
+        "ระบุจุดไม่สมดุล -> กำหนดเกณฑ์กลาง -> ติดตามความกลมกลืนต่อเนื่อง",
+        "หลักเกณฑ์การรักษาสมดุลและแนวทางลดความขัดแย้ง",
+        "ระดับความกลมกลืนในระบบ, การลดลงของความขัดแย้งซ้ำซ้อน",
+    ),
+    (
+        "P2", "GRTR", "Global Rights Transformation Roadmap",
+        "แผนเส้นทางและลำดับขั้นในการเปลี่ยนผ่านสู่ระบบที่ดีขึ้นอย่างเป็นระบบ",
+        "หลักสมดุลจาก GRHF และเกณฑ์ความเป็นธรรมจาก GREF",
+        "กำหนดเป้าหมาย/ระยะเวลา -> แบ่งเฟสที่ทำได้จริง -> ติดตามปรับเส้นทาง",
+        "แผนงานเปลี่ยนผ่านแบ่งตามระยะและลำดับความสำคัญ",
+        "ความคืบหน้าตามเฟส, ความราบรื่นของการปรับตัว",
+    ),
+    (
+        "P2", "GREF", "Global Rights Equity Framework",
+        "กรอบเกณฑ์ด้านความเป็นธรรมและการเข้าถึงอย่างเท่าเทียม",
+        "ข้อมูลความเหลื่อมล้ำหรือข้อจำกัดในการเข้าถึงสิทธิและโอกาส",
+        "ตรวจจับความเหลื่อมล้ำ -> กำหนดเกณฑ์/มาตรการที่เป็นธรรม -> ประเมินผล",
+        "เกณฑ์มาตรฐานด้านความเป็นธรรมและแนวทางลดช่องว่าง",
+        "การลดลงของช่องว่างการเข้าถึง, ความเป็นธรรมของกระบวนการ",
+    ),
+    (
+        "P3", "GRIE", "Global Rights Innovation Engine",
+        "กลไกขับเคลื่อนการสร้างแนวคิด วิธีการ หรือเครื่องมือใหม่ ๆ",
+        "โจทย์ปัญหาหรือจุดติดขัดจากการดำเนินงานในระบบเดิม",
+        "รวบรวมโจทย์ -> ออกแบบทดลองแนวทาง/เครื่องมือใหม่ -> คัดกรองขยายผล",
+        "แนวคิด โมเดล หรือเครื่องมือนวัตกรรมที่พร้อมใช้งาน",
+        "จำนวนเครื่องมือ/แนวทางที่ใช้ได้จริง, ความสามารถแก้ปัญหาซับซ้อน",
+    ),
+    (
+        "P3", "GREP2", "Global Rights Empowerment Platform 2.0",
+        "แพลตฟอร์มเสริมศักยภาพและอำนาจในการพึ่งพาตนเองของบุคคลและชุมชน",
+        "นวัตกรรมหรือเครื่องมือจาก GRIE และความต้องการพัฒนาศักยภาพ",
+        "จัดเตรียมเครื่องมือ/พื้นที่เข้าถึงง่าย -> สนับสนุนใช้จริง -> เก็บฟีดแบ็กอัปเกรด",
+        "การยกระดับศักยภาพและการมีส่วนร่วม รวมถึงข้อมูลฟีดแบ็ก",
+        "ระดับการมีส่วนร่วม, ความสามารถพึ่งพาตนเอง, การเข้าถึงทั่วถึง",
+    ),
+    (
+        "P4", "GRCA", "Global Rights Collaboration Alliance",
+        "เครือข่ายพันธมิตรความร่วมมือระหว่างภาคส่วนและผู้มีส่วนได้ส่วนเสีย",
+        "พลังความร่วมมือและศักยภาพจากชุมชน/ผู้มีส่วนได้ส่วนเสีย (ต่อยอดจาก GREP2)",
+        "เชื่อมโยงภาคีเป้าหมายร่วม -> กำหนดบทบาทลดซ้ำซ้อน -> แลกเปลี่ยนทรัพยากร",
+        "เครือข่ายความร่วมมือที่ทำงานประสานกันและผลลัพธ์ร่วม",
+        "จำนวนภาคีต่อเนื่อง, ความร่วมมือข้ามภาคส่วน, ผลลัพธ์ร่วมจริง",
+    ),
+    (
+        "P4", "GRUC", "Global Rights Unity Charter",
+        "ธรรมนูญหรือกติกาหลักร่วมกันเพื่อความเข้าใจที่ตรงกันและความเป็นเอกภาพ",
+        "หลักสมดุลและความเป็นธรรมจากเสาที่ 2 และมุมมองภาคีเครือข่าย",
+        "กำหนดหลักการและกติการ่วม -> สร้างการรับรู้/ยอมรับ -> ทบทวนปรับปรุง",
+        "ธรรมนูญหรือกรอบกติการ่วมที่เป็นมาตรฐานเดียวกัน",
+        "ระดับการยึดถือหลักการร่วมกัน, ความชัดเจนของกติกา",
+    ),
+    (
+        "P4", "GRLC2", "Global Rights Leadership Council 2.0",
+        "คณะผู้นำหรือกลไกกำกับทิศทางร่วมกันเพื่อนำพาความร่วมมือสู่เป้าหมาย",
+        "กรอบกติกาจาก GRUC, การประสานจาก GRCA และสถานการณ์ตัดสินใจร่วม",
+        "ประเมินสถานการณ์ -> กำหนดแนวทางร่วม -> ติดตามผลและปรับทิศทาง",
+        "มติทิศทางร่วมและแผนขับเคลื่อนระดับเครือข่าย",
+        "ความต่อเนื่องของมติ, ประสิทธิภาพการประสานงาน",
+    ),
+    (
+        "P5", "GRFA", "Global Rights Future Accord",
+        "ข้อตกลงหรือหลักการมองไปสู่อนาคตระยะยาวเพื่อความยั่งยืนข้ามรุ่น",
+        "บทเรียนจากเครือข่าย GRCA/GRLC2 และแนวโน้มการเปลี่ยนแปลงระยะยาว",
+        "สังเคราะห์แนวโน้ม -> กำหนดข้อตกลงระยะยาว -> ทบทวนตามยุคสมัย",
+        "กรอบข้อตกลงและหลักการคุ้มครองสิทธิข้ามรุ่น",
+        "ความครอบคลุมมิติอนาคต, ความยืดหยุ่นของข้อตกลง",
+    ),
+    (
+        "P5", "GREF2", "Global Rights Expansion Framework 2.0",
+        "กรอบการขยายขอบเขตของระบบ แนวคิด และโครงสร้างให้กว้างไกลและยืดหยุ่นขึ้น",
+        "ข้อตกลงจาก GRFA และข้อจำกัดของโครงสร้างเดิม",
+        "ออกแบบสถาปัตยกรรมขยายตัว -> ทดสอบความเข้ากันได้ -> ปรับใช้เป็นขั้น",
+        "พิมพ์เขียวการขยายขอบเขตระบบและโครงสร้างรองรับ",
+        "ความสามารถรองรับการเติบโต, ลดคอขวดเชิงโครงสร้าง",
+    ),
+    (
+        "P5", "GRIN2", "Global Rights Interstellar Network 2.0",
+        "เครือข่ายเชื่อมโยงระดับกว้างไกลและข้ามขอบเขตเพื่อรองรับการขยายตัวสู่อนาคต",
+        "โครงสร้างจาก GREF2 และความต้องการเชื่อมโยงข้อมูลข้ามพื้นที่/มิติ",
+        "กำหนดโปรโตคอลเชื่อมโยง -> ทดสอบความเสถียร -> ดูแลรักษาต่อเนื่อง",
+        "เครือข่ายเชื่อมโยงระยะไกลและมาตรฐานการสื่อสาร",
+        "ความเสถียรของการเชื่อมโยง, ความหน่วงและการกู้คืน",
+    ),
+    (
+        "P6", "GRCF", "Global Rights Cosmic Foundation",
+        "ฐานรากแนวคิดและโครงสร้างระยะยาวระดับจักรวาล/สากล",
+        "เครือข่ายจาก GRIN2 และหลักการสากลด้านศักดิ์ศรีและสิทธิ",
+        "วางรากฐานคุณค่า -> กำหนดมาตรฐานสากล -> ตรวจสอบความสอดคล้อง",
+        "ฐานรากหลักการสากลและโครงสร้างอ้างอิงระยะยาว",
+        "ความมั่นคงของหลักการ, ความสอดคล้องข้ามระบบ",
+    ),
+    (
+        "P6", "GRTP", "Global Rights Transcendence Protocol",
+        "โปรโตคอลหรือแนวทางปฏิบัติระดับสูงสุดเพื่อยกระดับระบบและเป้าหมายสูงสุด",
+        "ฐานรากจาก GRCF และผลลัพธ์รวมจากทั้ง 5 เสาหลักก่อนหน้า",
+        "ประเมินภาพรวม -> กำหนดโปรโตคอลยกระดับ -> ทบทวนและสอดประสาน",
+        "แนวปฏิบัติระดับสูงสุดและรายงานความก้าวหน้ารวม",
+        "ระดับการบรรลุเป้าหมายรวม, ความสอดประสานทั้งระบบ",
+    ),
+]
+
 
 def _sanitize_blueprint_text(raw_text: str, max_len: int) -> str:
     cleaned = " ".join((raw_text or "").split()).strip()
@@ -111,252 +275,128 @@ def _db_has_meaningful_state(db_path: Path) -> bool:
         conn.close()
 
 
+def _create_blueprint_schema_and_seed(conn: sqlite3.Connection) -> None:
+    cur = conn.cursor()
+    cur.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS pillars (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pillar_code TEXT NOT NULL UNIQUE,
+            pillar_order INTEGER NOT NULL,
+            name_en TEXT NOT NULL,
+            name_th TEXT NOT NULL,
+            core_focus TEXT NOT NULL,
+            legend_label TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS subsystems (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pillar_id INTEGER NOT NULL,
+            code TEXT NOT NULL UNIQUE,
+            full_name TEXT NOT NULL,
+            role_summary TEXT NOT NULL,
+            input_spec TEXT NOT NULL,
+            process_flow TEXT NOT NULL,
+            output_spec TEXT NOT NULL,
+            kpi_metrics TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (pillar_id) REFERENCES pillars(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS blueprint_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            subsystem_code TEXT NOT NULL,
+            grid_node TEXT,
+            log_type TEXT NOT NULL,
+            severity TEXT DEFAULT 'normal',
+            message TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (subsystem_code) REFERENCES subsystems(code)
+        );
+
+        CREATE TABLE IF NOT EXISTS blueprint_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            subsystem_code TEXT NOT NULL,
+            title TEXT NOT NULL,
+            phase TEXT DEFAULT 'Phase 1',
+            status TEXT NOT NULL DEFAULT 'todo',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (subsystem_code) REFERENCES subsystems(code)
+        );
+        """
+    )
+
+    cur.executemany(
+        """
+        INSERT OR IGNORE INTO pillars (pillar_code, pillar_order, name_en, name_th, core_focus, legend_label)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        PILLARS_SEED,
+    )
+
+    cur.execute("SELECT id, pillar_code FROM pillars")
+    p_map = {row["pillar_code"]: row["id"] for row in cur.fetchall()}
+
+    subsystems_rows = [
+        (
+            p_map[p_code],
+            code,
+            full_name,
+            role_summary,
+            input_spec,
+            process_flow,
+            output_spec,
+            kpi_metrics,
+            DEFAULT_SUBSYSTEM_STATUS,
+        )
+        for (
+            p_code,
+            code,
+            full_name,
+            role_summary,
+            input_spec,
+            process_flow,
+            output_spec,
+            kpi_metrics,
+        ) in SUBSYSTEMS_TEMPLATE
+    ]
+    cur.executemany(
+        """
+        INSERT OR IGNORE INTO subsystems (
+            pillar_id, code, full_name, role_summary, input_spec,
+            process_flow, output_spec, kpi_metrics, status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        subsystems_rows,
+    )
+    conn.commit()
+
+
 def init_blueprint_db() -> None:
     conn = get_db()
     try:
-        cur = conn.cursor()
-        cur.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS pillars (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pillar_code TEXT NOT NULL UNIQUE,
-                pillar_order INTEGER NOT NULL,
-                name_en TEXT NOT NULL,
-                name_th TEXT NOT NULL,
-                core_focus TEXT NOT NULL,
-                legend_label TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
+        _create_blueprint_schema_and_seed(conn)
+    finally:
+        conn.close()
 
-            CREATE TABLE IF NOT EXISTS subsystems (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                pillar_id INTEGER NOT NULL,
-                code TEXT NOT NULL UNIQUE,
-                full_name TEXT NOT NULL,
-                role_summary TEXT NOT NULL,
-                input_spec TEXT NOT NULL,
-                process_flow TEXT NOT NULL,
-                output_spec TEXT NOT NULL,
-                kpi_metrics TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'active',
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (pillar_id) REFERENCES pillars(id)
-            );
 
-            CREATE TABLE IF NOT EXISTS blueprint_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                subsystem_code TEXT NOT NULL,
-                grid_node TEXT,
-                log_type TEXT NOT NULL,
-                severity TEXT DEFAULT 'normal',
-                message TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (subsystem_code) REFERENCES subsystems(code)
-            );
-
-            CREATE TABLE IF NOT EXISTS blueprint_tasks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                subsystem_code TEXT NOT NULL,
-                title TEXT NOT NULL,
-                phase TEXT DEFAULT 'Phase 1',
-                status TEXT NOT NULL DEFAULT 'todo',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (subsystem_code) REFERENCES subsystems(code)
-            );
-            """
-        )
-
-        pillars = [
-            (
-                "P1", 1, "INTELLIGENCE & PROTECTION", "ข่าวกรองและการปกป้อง",
-                "ตรวจจับ วิเคราะห์ และปกป้องสิทธิผ่านข่าวกรอง การป้องกัน และความยืดหยุ่นต่อความเสี่ยง",
-                "Protection: Security & Safety",
-            ),
-            (
-                "P2", 2, "BALANCE & TRANSFORMATION", "ความสมดุลและการเปลี่ยนแปลง",
-                "สร้างสมดุลและขับเคลื่อนการเปลี่ยนแปลงไปสู่ความเป็นธรรมและความเท่าเทียม",
-                "Balance: Equity & Harmony",
-            ),
-            (
-                "P3", 3, "INNOVATION & EMPOWERMENT", "นวัตกรรมและการเสริมพลัง",
-                "จุดประกายนวัตกรรมและเสริมพลังให้แก่บุคคลและชุมชน",
-                "Innovation: Empowerment & Ideas",
-            ),
-            (
-                "P4", 4, "COLLABORATION & UNITY", "ความร่วมมือและความเป็นหนึ่งเดียว",
-                "รวมผู้มีส่วนได้ส่วนเสียและนำไปด้วยกันเพื่อโลกที่เป็นธรรมและกลมกลืน",
-                "Collaboration: Unity & Leadership",
-            ),
-            (
-                "P5", 5, "EXPANSION: FUTURE & ETERNITY", "การขยายขอบเขต: อนาคตและความเป็นนิรันดร์",
-                "ขยายขอบเขตให้พ้นพรมแดนเพื่อสร้างมรดกที่ยั่งยืน ข้ามรุ่น และระดับจักรวาล",
-                "Expansion: Future & Beyond",
-            ),
-            (
-                "P6", 6, "TRANSCENDENCE", "การก้าวข้ามขีดจำกัด",
-                "ก้าวข้ามขีดจำกัดและสอดประสานกับเป้าหมายสูงสุดสำหรับสรรพสิ่ง",
-                "Transcendence: Purpose & Infinity",
-            ),
-        ]
-        cur.executemany(
-            """
-            INSERT OR IGNORE INTO pillars (pillar_code, pillar_order, name_en, name_th, core_focus, legend_label)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            pillars,
-        )
-
-        cur.execute("SELECT id, pillar_code FROM pillars")
-        p_map = {row["pillar_code"]: row["id"] for row in cur.fetchall()}
-
-        init_status = DEFAULT_SUBSYSTEM_STATUS
-        subsystems = [
-            (
-                p_map["P1"], "GRIN", "Global Rights Intelligence Network",
-                "เครือข่ายตรวจจับสัญญาณเตือนล่วงหน้าและวิเคราะห์ข้อมูลความเสี่ยงด้านสิทธิ",
-                "ข้อมูลเหตุการณ์ สัญญาณความเสี่ยง และรายงานจากแหล่งที่เกี่ยวข้อง",
-                "รวบรวม -> คัดกรอง -> วิเคราะห์ระดับความเสี่ยง -> แจ้งเตือน",
-                "สัญญาณแจ้งเตือน (Alert) และรายงานวิเคราะห์ความเสี่ยง",
-                "ความเร็วในการตรวจจับ, ความแม่นยำในการจัดระดับ, ความครอบคลุม", init_status,
-            ),
-            (
-                p_map["P1"], "GRDS", "Global Rights Defense System",
-                "ระบบตอบสนองและป้องกันเชิงรุกเมื่อเกิดเหตุการณ์หรือภัยคุกคาม",
-                "สัญญาณแจ้งเตือนหรือเหตุการณ์ที่เกิดขึ้นจริงจาก GRIN",
-                "รับสัญญาณ -> ประเมินความรุนแรง -> เปิดใช้งานมาตรการ -> ติดตามฟื้นฟู",
-                "การระงับหรือลดผลกระทบเฉพาะหน้า และสถานะการแก้ไข",
-                "เวลาในการตอบสนอง, อัตราการลดความเสียหาย, ความต่อเนื่อง", init_status,
-            ),
-            (
-                p_map["P1"], "GRRS", "Global Rights Risk Shield",
-                "เกราะประเมินจุดอ่อน ความเปราะบาง และสร้างความยืดหยุ่นระยะยาว",
-                "แนวโน้มความเสี่ยงจาก GRIN และบทเรียนจากเหตุการณ์ใน GRDS",
-                "ค้นหาจุดอ่อน -> กำหนดมาตรการสำรอง/เกราะ -> ทบทวนอัปเดต",
-                "แผนลดความเปราะบางและเกราะป้องกันระยะยาว",
-                "ความพร้อมรับมือวิกฤต, ลดจุดอ่อนซ้ำซ้อน, ความยืดหยุ่นของระบบ", init_status,
-            ),
-            (
-                p_map["P2"], "GRHF", "Global Rights Harmony Framework",
-                "กรอบสร้างสมดุลระหว่างสิทธิ ความต้องการ และผลประโยชน์ของภาคส่วนต่าง ๆ",
-                "ข้อมูลความเสี่ยง/จุดเปราะบางจาก GRRS และจุดตึงเครียดระหว่างผู้มีส่วนได้ส่วนเสีย",
-                "ระบุจุดไม่สมดุล -> กำหนดเกณฑ์กลาง -> ติดตามความกลมกลืนต่อเนื่อง",
-                "หลักเกณฑ์การรักษาสมดุลและแนวทางลดความขัดแย้ง",
-                "ระดับความกลมกลืนในระบบ, การลดลงของความขัดแย้งซ้ำซ้อน", init_status,
-            ),
-            (
-                p_map["P2"], "GRTR", "Global Rights Transformation Roadmap",
-                "แผนเส้นทางและลำดับขั้นในการเปลี่ยนผ่านสู่ระบบที่ดีขึ้นอย่างเป็นระบบ",
-                "หลักสมดุลจาก GRHF และเกณฑ์ความเป็นธรรมจาก GREF",
-                "กำหนดเป้าหมาย/ระยะเวลา -> แบ่งเฟสที่ทำได้จริง -> ติดตามปรับเส้นทาง",
-                "แผนงานเปลี่ยนผ่านแบ่งตามระยะและลำดับความสำคัญ",
-                "ความคืบหน้าตามเฟส, ความราบรื่นของการปรับตัว", init_status,
-            ),
-            (
-                p_map["P2"], "GREF", "Global Rights Equity Framework",
-                "กรอบเกณฑ์ด้านความเป็นธรรมและการเข้าถึงอย่างเท่าเทียม",
-                "ข้อมูลความเหลื่อมล้ำหรือข้อจำกัดในการเข้าถึงสิทธิและโอกาส",
-                "ตรวจจับความเหลื่อมล้ำ -> กำหนดเกณฑ์/มาตรการที่เป็นธรรม -> ประเมินผล",
-                "เกณฑ์มาตรฐานด้านความเป็นธรรมและแนวทางลดช่องว่าง",
-                "การลดลงของช่องว่างการเข้าถึง, ความเป็นธรรมของกระบวนการ", init_status,
-            ),
-            (
-                p_map["P3"], "GRIE", "Global Rights Innovation Engine",
-                "กลไกขับเคลื่อนการสร้างแนวคิด วิธีการ หรือเครื่องมือใหม่ ๆ",
-                "โจทย์ปัญหาหรือจุดติดขัดจากการดำเนินงานในระบบเดิม",
-                "รวบรวมโจทย์ -> ออกแบบทดลองแนวทาง/เครื่องมือใหม่ -> คัดกรองขยายผล",
-                "แนวคิด โมเดล หรือเครื่องมือนวัตกรรมที่พร้อมใช้งาน",
-                "จำนวนเครื่องมือ/แนวทางที่ใช้ได้จริง, ความสามารถแก้ปัญหาซับซ้อน", init_status,
-            ),
-            (
-                p_map["P3"], "GREP2", "Global Rights Empowerment Platform 2.0",
-                "แพลตฟอร์มเสริมศักยภาพและอำนาจในการพึ่งพาตนเองของบุคคลและชุมชน",
-                "นวัตกรรมหรือเครื่องมือจาก GRIE และความต้องการพัฒนาศักยภาพ",
-                "จัดเตรียมเครื่องมือ/พื้นที่เข้าถึงง่าย -> สนับสนุนใช้จริง -> เก็บฟีดแบ็กอัปเกรด",
-                "การยกระดับศักยภาพและการมีส่วนร่วม รวมถึงข้อมูลฟีดแบ็ก",
-                "ระดับการมีส่วนร่วม, ความสามารถพึ่งพาตนเอง, การเข้าถึงทั่วถึง", init_status,
-            ),
-            (
-                p_map["P4"], "GRCA", "Global Rights Collaboration Alliance",
-                "เครือข่ายพันธมิตรความร่วมมือระหว่างภาคส่วนและผู้มีส่วนได้ส่วนเสีย",
-                "พลังความร่วมมือและศักยภาพจากชุมชน/ผู้มีส่วนได้ส่วนเสีย (ต่อยอดจาก GREP2)",
-                "เชื่อมโยงภาคีเป้าหมายร่วม -> กำหนดบทบาทลดซ้ำซ้อน -> แลกเปลี่ยนทรัพยากร",
-                "เครือข่ายความร่วมมือที่ทำงานประสานกันและผลลัพธ์ร่วม",
-                "จำนวนภาคีต่อเนื่อง, ความร่วมมือข้ามภาคส่วน, ผลลัพธ์ร่วมจริง", init_status,
-            ),
-            (
-                p_map["P4"], "GRUC", "Global Rights Unity Charter",
-                "ธรรมนูญหรือกติกาหลักร่วมกันเพื่อความเข้าใจที่ตรงกันและความเป็นเอกภาพ",
-                "หลักสมดุลและความเป็นธรรมจากเสาที่ 2 และมุมมองภาคีเครือข่าย",
-                "กำหนดหลักการและกติการ่วม -> สร้างการรับรู้/ยอมรับ -> ทบทวนปรับปรุง",
-                "ธรรมนูญหรือกรอบกติการ่วมที่เป็นมาตรฐานเดียวกัน",
-                "ระดับการยึดถือหลักการร่วมกัน, ความชัดเจนของกติกา", init_status,
-            ),
-            (
-                p_map["P4"], "GRLC2", "Global Rights Leadership Council 2.0",
-                "คณะผู้นำหรือกลไกกำกับทิศทางร่วมกันเพื่อนำพาความร่วมมือสู่เป้าหมาย",
-                "กรอบกติกาจาก GRUC, การประสานจาก GRCA และสถานการณ์ตัดสินใจร่วม",
-                "ประเมินสถานการณ์ -> กำหนดแนวทางร่วม -> ติดตามผลและปรับทิศทาง",
-                "มติทิศทางร่วมและแผนขับเคลื่อนระดับเครือข่าย",
-                "ความต่อเนื่องของมติ, ประสิทธิภาพการประสานงาน", init_status,
-            ),
-            (
-                p_map["P5"], "GRFA", "Global Rights Future Accord",
-                "ข้อตกลงหรือหลักการมองไปสู่อนาคตระยะยาวเพื่อความยั่งยืนข้ามรุ่น",
-                "บทเรียนจากเครือข่าย GRCA/GRLC2 และแนวโน้มการเปลี่ยนแปลงระยะยาว",
-                "สังเคราะห์แนวโน้ม -> กำหนดข้อตกลงระยะยาว -> ทบทวนตามยุคสมัย",
-                "กรอบข้อตกลงและหลักการคุ้มครองสิทธิข้ามรุ่น",
-                "ความครอบคลุมมิติอนาคต, ความยืดหยุ่นของข้อตกลง", init_status,
-            ),
-            (
-                p_map["P5"], "GREF2", "Global Rights Expansion Framework 2.0",
-                "กรอบการขยายขอบเขตของระบบ แนวคิด และโครงสร้างให้กว้างไกลและยืดหยุ่นขึ้น",
-                "ข้อตกลงจาก GRFA และข้อจำกัดของโครงสร้างเดิม",
-                "ออกแบบสถาปัตยกรรมขยายตัว -> ทดสอบความเข้ากันได้ -> ปรับใช้เป็นขั้น",
-                "พิมพ์เขียวการขยายขอบเขตระบบและโครงสร้างรองรับ",
-                "ความสามารถรองรับการเติบโต, ลดคอขวดเชิงโครงสร้าง", init_status,
-            ),
-            (
-                p_map["P5"], "GRIN2", "Global Rights Interstellar Network 2.0",
-                "เครือข่ายเชื่อมโยงระดับกว้างไกลและข้ามขอบเขตเพื่อรองรับการขยายตัวสู่อนาคต",
-                "โครงสร้างจาก GREF2 และความต้องการเชื่อมโยงข้อมูลข้ามพื้นที่/มิติ",
-                "กำหนดโปรโตคอลเชื่อมโยง -> ทดสอบความเสถียร -> ดูแลรักษาต่อเนื่อง",
-                "เครือข่ายเชื่อมโยงระยะไกลและมาตรฐานการสื่อสาร",
-                "ความเสถียรของการเชื่อมโยง, ความหน่วงและการกู้คืน", init_status,
-            ),
-            (
-                p_map["P6"], "GRCF", "Global Rights Cosmic Foundation",
-                "ฐานรากแนวคิดและโครงสร้างระยะยาวระดับจักรวาล/สากล",
-                "เครือข่ายจาก GRIN2 และหลักการสากลด้านศักดิ์ศรีและสิทธิ",
-                "วางรากฐานคุณค่า -> กำหนดมาตรฐานสากล -> ตรวจสอบความสอดคล้อง",
-                "ฐานรากหลักการสากลและโครงสร้างอ้างอิงระยะยาว",
-                "ความมั่นคงของหลักการ, ความสอดคล้องข้ามระบบ", init_status,
-            ),
-            (
-                p_map["P6"], "GRTP", "Global Rights Transcendence Protocol",
-                "โปรโตคอลหรือแนวทางปฏิบัติระดับสูงสุดเพื่อยกระดับระบบและเป้าหมายสูงสุด",
-                "ฐานรากจาก GRCF และผลลัพธ์รวมจากทั้ง 5 เสาหลักก่อนหน้า",
-                "ประเมินภาพรวม -> กำหนดโปรโตคอลยกระดับ -> ทบทวนและสอดประสาน",
-                "แนวปฏิบัติระดับสูงสุดและรายงานความก้าวหน้ารวม",
-                "ระดับการบรรลุเป้าหมายรวม, ความสอดประสานทั้งระบบ", init_status,
-            ),
-        ]
-        cur.executemany(
-            """
-            INSERT OR IGNORE INTO subsystems (
-                pillar_id, code, full_name, role_summary, input_spec,
-                process_flow, output_spec, kpi_metrics, status
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            subsystems,
-        )
-        conn.commit()
+def ensure_blueprint_seeded() -> None:
+    init_blueprint_db()
+    conn = get_db()
+    try:
+        p_count = conn.execute("SELECT COUNT(*) FROM pillars").fetchone()[0]
+        s_count = conn.execute("SELECT COUNT(*) FROM subsystems").fetchone()[0]
+        if p_count < len(PILLARS_SEED) or s_count < len(SUBSYSTEMS_TEMPLATE):
+            _create_blueprint_schema_and_seed(conn)
     finally:
         conn.close()
 
 
 def _build_overview_payload() -> dict[str, Any]:
-    init_blueprint_db()
+    ensure_blueprint_seeded()
     conn = get_db()
     try:
         pillars_rows = conn.execute(
@@ -382,9 +422,6 @@ def _build_overview_payload() -> dict[str, Any]:
 
         tasks = [dict(r) for r in tasks_rows]
         logs = [dict(r) for r in logs_rows]
-        task_codes_by_sub: dict[str, list[dict[str, Any]]] = {}
-        for t in tasks:
-            task_codes_by_sub.setdefault(t["subsystem_code"], []).append(t)
 
         pillars_out = []
         for p in pillars_rows:
@@ -438,7 +475,7 @@ def import_blueprint():
     subsystems = body.get("subsystems") or []
     tasks = body.get("tasks") or []
 
-    init_blueprint_db()
+    ensure_blueprint_seeded()
     conn = get_db()
     try:
         updated_subs = 0
@@ -500,7 +537,7 @@ def create_log():
     if not message:
         return jsonify({"ok": False, "error": "message is required"}), 400
 
-    init_blueprint_db()
+    ensure_blueprint_seeded()
     conn = get_db()
     try:
         if not conn.execute("SELECT 1 FROM subsystems WHERE code = ?", (code,)).fetchone():
@@ -533,7 +570,7 @@ def create_task():
     if not title:
         return jsonify({"ok": False, "error": "title is required"}), 400
 
-    init_blueprint_db()
+    ensure_blueprint_seeded()
     conn = get_db()
     try:
         if not conn.execute("SELECT 1 FROM subsystems WHERE code = ?", (code,)).fetchone():
@@ -562,7 +599,7 @@ def update_subsystem_status(code: str):
     if status not in ALLOWED_STATUSES:
         return jsonify({"ok": False, "error": "Invalid status"}), 400
 
-    init_blueprint_db()
+    ensure_blueprint_seeded()
     conn = get_db()
     try:
         cur = conn.execute(
@@ -588,7 +625,7 @@ def update_task_status(task_id: int):
     if status not in ALLOWED_TASK_STATUSES:
         return jsonify({"ok": False, "error": "Invalid task status"}), 400
 
-    init_blueprint_db()
+    ensure_blueprint_seeded()
     conn = get_db()
     try:
         cur = conn.execute(
