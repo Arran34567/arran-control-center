@@ -41,11 +41,13 @@ try:
         restore_and_sync_databases as _restore_and_sync_databases,
         save_blueprint_snapshot as _save_blueprint_snapshot,
         get_backup_status as _get_backup_status,
+        ensure_blueprint_seeded as _ensure_blueprint_seeded,
     )
 except Exception as e:
     _restore_and_sync_databases = None
     _save_blueprint_snapshot = None
     _get_backup_status = None
+    _ensure_blueprint_seeded = None
     print(f"[BACKUP_INTEGRATION] Warning: {e}")
 
 try:
@@ -109,12 +111,14 @@ _SNAPSHOT_COOLDOWN_SEC = 30.0
 
 
 def _connect_db():
+    Path(DB_FILE).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_FILE, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def _connect_blueprint_db():
+    Path(BLUEPRINT_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(BLUEPRINT_DB_PATH, timeout=30)
     conn.row_factory = sqlite3.Row
     return conn
@@ -248,11 +252,20 @@ def save_node(node_id, node_data, trigger_snapshot: bool = True):
 
 if _restore_and_sync_databases:
     try:
-        _restore_and_sync_databases()
+        print("[BACKUP_RESTORE]", _restore_and_sync_databases())
     except Exception as exc:
         print(f"[BACKUP_RESTORE] Warning: {exc}")
 
-if init_blueprint_db:
+if _ensure_blueprint_seeded:
+    try:
+        _ensure_blueprint_seeded()
+        with _connect_blueprint_db() as _bp_c:
+            p_cnt = _bp_c.execute("SELECT COUNT(*) FROM pillars").fetchone()[0]
+            s_cnt = _bp_c.execute("SELECT COUNT(*) FROM subsystems").fetchone()[0]
+            print(f"[MASTER_BLUEPRINT_SEEDED] pillars={p_cnt} subsystems={s_cnt}")
+    except Exception as e:
+        print(f"[MASTER_BLUEPRINT_INIT] Warning: {e}")
+elif init_blueprint_db:
     try:
         init_blueprint_db()
     except Exception as e:
@@ -1455,8 +1468,8 @@ def _get_blueprint_snapshot() -> dict:
             if "blueprint_tasks" in tables:
                 rows = conn.execute("SELECT * FROM blueprint_tasks ORDER BY id DESC LIMIT 100").fetchall()
                 snap["tasks"] = [dict(r) for r in rows]
-            if "blueprint_subsystems" in tables:
-                rows = conn.execute("SELECT * FROM blueprint_subsystems").fetchall()
+            if "subsystems" in tables:
+                rows = conn.execute("SELECT * FROM subsystems").fetchall()
                 snap["subsystems"] = [dict(r) for r in rows]
     except Exception as exc:
         print(f"[SNAPSHOT-ERR] {exc}")
@@ -1503,9 +1516,24 @@ def _run_db_backup(reason: str = "manual") -> dict:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     dst = dst_dir / f"phuket_grid_{reason}_{stamp}.db"
     if src.exists():
-        shutil.copy2(src, dst)
-    _snapshot_after_write(force=True)
-    return {"backup_file": str(dst), "exists": dst.exists()}
+        s_conn = sqlite3.connect(str(src))
+        d_conn = sqlite3.connect(str(dst))
+        try:
+            s_conn.backup(d_conn)
+        finally:
+            d_conn.close()
+            s_conn.close()
+    saved_snapshots = []
+    if _save_blueprint_snapshot:
+        try:
+            saved_snapshots = _save_blueprint_snapshot()
+        except Exception as exc:
+            print(f"[BACKUP_SNAPSHOT] Warning: {exc}")
+    return {
+        "backup_file": str(dst),
+        "exists": dst.exists(),
+        "snapshots": saved_snapshots,
+    }
 
 
 dispatcher = CommandDispatcher() if CommandDispatcher else None
@@ -1541,6 +1569,7 @@ if dispatcher and ai_engine and CommandResult:
         if not title:
             return CommandResult(ok=False, action="task.create", message="ต้องระบุชื่องาน")
         created = _create_blueprint_task(subsystem=subsystem, title=title)
+        _snapshot_after_write(force=True)
         return CommandResult(ok=True, action="task.create", message=f"สร้างงาน [{subsystem}] {title}", data=created)
 
     def _cmd_db_backup(payload: dict) -> CommandResult:
@@ -1553,9 +1582,12 @@ if dispatcher and ai_engine and CommandResult:
         if status not in {"concept", "planned", "active", "paused"}:
             return CommandResult(ok=False, action="blueprint.set_status", message=f"สถานะไม่ถูกต้อง: {status}")
         with _connect_blueprint_db() as conn:
-            conn.execute("UPDATE blueprint_subsystems SET status=? WHERE code=?", (status, code))
+            conn.execute(
+                "UPDATE subsystems SET status=?, updated_at=CURRENT_TIMESTAMP WHERE code=?",
+                (status, code),
+            )
             conn.commit()
-        _snapshot_after_write()
+        _snapshot_after_write(force=True)
         return CommandResult(ok=True, action="blueprint.set_status", message=f"{code} -> {status}")
 
     dispatcher.register("ai.analyze", _cmd_ai_analyze)
