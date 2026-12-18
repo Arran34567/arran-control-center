@@ -11,12 +11,41 @@ DB_PATH = (os.getenv("BLUEPRINT_DB_PATH") or os.getenv("NODES_DB_PATH") or "phuk
 
 ALLOWED_STATUSES = {"concept", "planned", "active", "paused"}
 ALLOWED_TASK_STATUSES = {"todo", "in_progress", "done"}
+MAX_TASK_TITLE_LEN = 200
+MAX_LOG_MESSAGE_LEN = 500
+
+
+def _sanitize_blueprint_text(raw_text: str, max_len: int) -> str:
+    cleaned = " ".join((raw_text or "").split()).strip()
+    if not cleaned:
+        return ""
+    if cleaned.startswith("Master Blueprint —"):
+        trimmed = cleaned[:max_len]
+        cleaned = trimmed.rsplit(" ", 1)[0] if " " in trimmed else trimmed
+    return cleaned[:max_len]
 
 
 def get_db():
     conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def cleanup_bloated_tasks(max_len: int = 300) -> int:
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            """
+            DELETE FROM blueprint_tasks
+            WHERE length(title) > ?
+               OR title LIKE '%Master Blueprint — Aran Kahapana%'
+            """,
+            (int(max_len),),
+        )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
 
 
 def init_blueprint_db():
@@ -205,6 +234,9 @@ def init_blueprint_db():
 
     conn.commit()
     conn.close()
+    removed = cleanup_bloated_tasks(max_len=300)
+    if removed:
+        print(f"[BLUEPRINT_CLEANUP] Removed {removed} bloated tasks")
 
 
 @blueprint_bp.get("/overview")
@@ -241,7 +273,7 @@ def export_blueprint():
 def create_log():
     data = request.get_json(force=True)
     code = (data.get("subsystem_code") or "").upper().strip()
-    message = (data.get("message") or "").strip()
+    message = _sanitize_blueprint_text(data.get("message") or "", MAX_LOG_MESSAGE_LEN)
     if not code or not message:
         return jsonify({"error": "subsystem_code and message are required"}), 400
 
@@ -268,7 +300,7 @@ def create_log():
 def create_task():
     data = request.get_json(force=True)
     code = (data.get("subsystem_code") or "").upper().strip()
-    title = (data.get("title") or "").strip()
+    title = _sanitize_blueprint_text(data.get("title") or "", MAX_TASK_TITLE_LEN)
     if not code or not title:
         return jsonify({"error": "subsystem_code and title are required"}), 400
 
@@ -387,8 +419,11 @@ def blueprint_view():
 def quick_action():
     action_type = request.form.get("action_type", "task")
     code = (request.form.get("subsystem_code") or "").upper().strip()
-    grid_node = (request.form.get("grid_node") or "control-center").strip()
-    message = (request.form.get("message") or "").strip()
+    grid_node = _sanitize_blueprint_text(request.form.get("grid_node") or "control-center", 64) or "control-center"
+    message = _sanitize_blueprint_text(
+        request.form.get("message") or "",
+        MAX_LOG_MESSAGE_LEN if action_type == "log" else MAX_TASK_TITLE_LEN,
+    )
 
     if not code or not message:
         return redirect(url_for("master_blueprint.blueprint_view"))
@@ -401,10 +436,11 @@ def quick_action():
             VALUES (?, ?, 'update', 'normal', ?)
         """, (code, grid_node, message))
     else:
+        title = _sanitize_blueprint_text(f"[{grid_node}] {message}", MAX_TASK_TITLE_LEN)
         cur.execute("""
             INSERT INTO blueprint_tasks (subsystem_code, title, phase, status)
             VALUES (?, ?, 'Phase 1', 'todo')
-        """, (code, f"[{grid_node}] {message}"))
+        """, (code, title))
     conn.commit()
     conn.close()
     save_blueprint_snapshot()
