@@ -19,22 +19,40 @@
     button { background: #0284c7; border: none; font-weight: 600; cursor: pointer; }
     button:hover { background: #0369a1; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
+    #action-status { margin-top: 8px; font-size: 0.85rem; color: #38bdf8; }
   </style>
 </head>
 <body>
-  <h1>Master Blueprint — Aran Kahapana (Arran)</h1>
-  <div class="sub">Global Rights Systems • Phuket Grid Control Center ({{ pillars|length }} เสาหลัก / {{ subsystems|length }} ระบบย่อย)</div>
+  {% set bp = data if data is defined and data else {} %}
+  {% set summary = bp.get('summary', {}) %}
+  {% set pillars = bp.get('pillars', []) %}
+  {% set tasks = bp.get('tasks', []) %}
+  {% set logs = bp.get('logs', []) %}
+  {% set ns = namespace(subsystems=[]) %}
+  {% for p in pillars %}
+    {% for s in p.get('subsystems', []) %}
+      {% set _ = ns.subsystems.append(s) %}
+    {% endfor %}
+  {% endfor %}
+  {% set subsystems = ns.subsystems %}
 
-  {% if pillar_summary %}
+  <h1>Master Blueprint — Aran Kahapana (Arran)</h1>
+  <div class="sub">
+    Global Rights Systems • Phuket Grid Control Center
+    ({{ summary.get('pillars', pillars|length) }} เสาหลัก / {{ summary.get('subsystems', subsystems|length) }} ระบบย่อย •
+    active {{ summary.get('active_subsystems', 0) }}/{{ summary.get('subsystems', subsystems|length) }})
+  </div>
+
+  {% if pillars %}
   <div class="grid" style="margin-bottom: 18px;">
-    {% for item in pillar_summary %}
+    {% for item in pillars %}
       <div class="card">
         <span class="pill-tag">PILLAR {{ item.pillar_order }}</span>
         <div style="font-weight: 700; font-size: 0.95rem;">{{ item.name_en }}</div>
         <div class="sub" style="margin-bottom: 8px;">{{ item.name_th }}</div>
         <div style="font-size: 0.85rem;">
-          ระบบย่อยเปิดใช้: <strong>{{ item.active_count }} / {{ item.sub_total }}</strong><br />
-          งานที่เสร็จแล้ว: <strong>{{ item.done_count }} / {{ item.task_total }}</strong>
+          ระบบย่อยเปิดใช้: <strong>{{ item.active_subsystems }} / {{ item.total_subsystems }}</strong><br />
+          งานที่เสร็จแล้ว: <strong>{{ item.done_tasks }} / {{ item.total_tasks }}</strong>
         </div>
       </div>
     {% endfor %}
@@ -43,25 +61,27 @@
 
   <div class="panel">
     <h3>เพิ่มงาน / บันทึกสถานะเข้าระบบย่อย</h3>
-    <form method="post" action="/api/blueprint/quick-action">
-      <select name="action_type">
+    <form id="quick-action-form" onsubmit="submitQuickAction(event)">
+      <select id="qa-type" name="action_type">
         <option value="task">เพิ่มงาน (To-Do)</option>
         <option value="log">บันทึกสัญญาณ / Log</option>
       </select>
-      <select name="subsystem_code" required>
+      <select id="qa-subsystem" name="subsystem_code" required>
         {% for s in subsystems %}
           <option value="{{ s.code }}">{{ s.code }} — {{ s.full_name }}</option>
         {% endfor %}
       </select>
-      <input type="text" name="grid_node" placeholder="โหนด เช่น node-01 หรือ control-center" value="control-center" />
-      <input type="text" name="message" placeholder="รายละเอียดงานหรือข้อความบันทึก..." required style="min-width: 240px;" />
-      <button type="submit">บันทึก</button>
+      <input id="qa-node" type="text" name="grid_node" placeholder="โหนด เช่น phuket-h1 หรือ control-center" value="control-center" />
+      <input id="qa-message" type="text" name="message" placeholder="รายละเอียดงานหรือข้อความบันทึก..." required style="min-width: 240px;" />
+      <button id="qa-submit" type="submit">บันทึก</button>
     </form>
 
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px;">
       <button type="button" onclick="runArranCmd('ai.analyze', {}, this)">Arran AI วิเคราะห์</button>
       <button type="button" onclick="runArranCmd('db.backup', {reason:'manual_ui'}, this)">สำรอง DB ตอนนี้</button>
+      <a href="/api/blueprint/export" target="_blank" style="display:inline-flex;align-items:center;padding:8px 12px;border-radius:8px;background:#334155;color:#f8fafc;text-decoration:none;font-size:0.85rem;">Export JSON</a>
     </div>
+    <div id="action-status">พร้อมใช้งาน</div>
   </div>
 
   <div class="grid">
@@ -71,7 +91,7 @@
         <h2>{{ p.name_en }}</h2>
         <div class="sub">{{ p.name_th }} — {{ p.core_focus }}</div>
 
-        {% for s in subsystems if s.pillar_id == p.id %}
+        {% for s in p.get('subsystems', []) %}
           <div class="sub-item">
             <span class="status">{{ s.status }}</span>
             <div class="code">{{ s.code }}</div>
@@ -129,19 +149,71 @@
   </div>
 
   <script>
+  function setActionStatus(msg) {
+    const el = document.getElementById('action-status');
+    if (el) el.textContent = msg;
+  }
+
+  async function fetchWithTimeout(url, opts = {}, ms = 12000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await fetch(url, { ...opts, signal: ctrl.signal });
+      const text = await res.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { raw: text }; }
+      return { ok: res.ok && data.ok !== false, status: res.status, data };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function submitQuickAction(e) {
+    e.preventDefault();
+    const btn = document.getElementById('qa-submit');
+    if (btn) btn.disabled = true;
+    const type = document.getElementById('qa-type').value;
+    const code = document.getElementById('qa-subsystem').value || 'GRIN';
+    const node = (document.getElementById('qa-node').value || 'control-center').trim();
+    const msg = (document.getElementById('qa-message').value || '').trim();
+    if (!msg) {
+      if (btn) btn.disabled = false;
+      return;
+    }
+    setActionStatus('กำลังบันทึก...');
+    try {
+      const endpoint = type === 'log' ? '/api/blueprint/logs' : '/api/blueprint/tasks';
+      const payload = type === 'log'
+        ? { subsystem_code: code, grid_node: node, log_type: 'signal', message: msg }
+        : { subsystem_code: code, title: msg, phase: 'Phase 1', status: 'todo' };
+      const r = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) throw new Error(r.data.error || ('HTTP ' + r.status));
+      setActionStatus('บันทึกสำเร็จ กำลังรีเฟรช...');
+      location.reload();
+    } catch (err) {
+      setActionStatus('ผิดพลาด: ' + (err.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ' : err.message));
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function runArranCmd(action, payload, btn) {
     if (btn) btn.disabled = true;
+    setActionStatus('กำลังรัน ' + action + '...');
     try {
-      const res = await fetch('/api/commands', {
+      const r = await fetchWithTimeout('/api/commands', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, payload })
       });
-      const data = await res.json();
-      alert((data.ok ? 'สำเร็จ: ' : 'ผิดพลาด: ') + (data.message || ''));
-      if (data.ok) location.reload();
+      const msg = r.data.message || (r.ok ? 'สำเร็จ' : ('HTTP ' + r.status));
+      setActionStatus((r.ok ? 'สำเร็จ: ' : 'ผิดพลาด: ') + msg);
+      if (r.ok) location.reload();
     } catch (err) {
-      alert('ผิดพลาด: ' + err);
+      setActionStatus('ผิดพลาด: ' + (err.name === 'AbortError' ? 'หมดเวลาเชื่อมต่อ' : err.message));
     } finally {
       if (btn) btn.disabled = false;
     }
