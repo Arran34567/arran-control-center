@@ -4,9 +4,15 @@ services:
     env: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn server:app --workers 2 --threads 4 --timeout 90 --graceful-timeout 30
+    startCommand: gunicorn server:app --workers 1 --threads 4 --timeout 90 --graceful-timeout 30
     envVars:
       - key: DASHBOARD_USER
         value: admin
       - key: DASHBOARD_PASS
         value: arran1234
+      - key: BLUEPRINT_DB_PATH
+        value: /tmp/phuket_grid.db
+      - key: NODES_DB_PATH
+        value: /tmp/phuket_grid.db
+      - key: DB_BACKUP_DEST
+        value: /tmp/db_backups
