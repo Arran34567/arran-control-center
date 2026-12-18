@@ -9,7 +9,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Optional
 
-from hub_client import report_node
+try:
+    from hub_client import report_node
+except Exception:
+    report_node = None
 
 
 def _get_keep_days() -> int:
@@ -32,6 +35,8 @@ DB_EXTENSIONS = (".db", ".sqlite", ".sqlite3")
 
 
 def _notify_hub(status: str, note: str) -> None:
+    if not report_node:
+        return
     try:
         report_node(
             node_id="backup-manager",
@@ -69,7 +74,6 @@ def _backup_single_sqlite(src_db: str, out_dir: str, stamp: str) -> str:
     base_name = os.path.splitext(os.path.basename(src_db))[0]
     ext = os.path.splitext(src_db)[1] or ".db"
     dst_db = os.path.join(out_dir, f"{base_name}_{stamp}{ext}")
-
     src_conn = sqlite3.connect(src_db)
     dst_conn = sqlite3.connect(dst_db)
     try:
@@ -77,11 +81,14 @@ def _backup_single_sqlite(src_db: str, out_dir: str, stamp: str) -> str:
     finally:
         dst_conn.close()
         src_conn.close()
-
     return dst_db
 
 
-def backup_sqlite_dbs(source_dir: str = SOURCE, db_dest_dir: str = DB_DEST, keep_days: int = KEEP_DAYS) -> list[str]:
+def backup_sqlite_dbs(
+    source_dir: str = SOURCE,
+    db_dest_dir: str = DB_DEST,
+    keep_days: int = KEEP_DAYS,
+) -> list[str]:
     """สำรองไฟล์ฐานข้อมูล SQLite ทั้งหมดที่พบใน source_dir แบบปลอดภัย"""
     os.makedirs(db_dest_dir, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -94,7 +101,6 @@ def backup_sqlite_dbs(source_dir: str = SOURCE, db_dest_dir: str = DB_DEST, keep
         root_abs = os.path.abspath(root)
         if root_abs.startswith(db_dest_abs) or root_abs.startswith(dest_abs):
             continue
-
         for fname in files:
             if fname.endswith(DB_EXTENSIONS):
                 src_full = os.path.join(root, fname)
@@ -128,11 +134,10 @@ class BackupManager:
         self.keep_days = keep_days if keep_days is not None else KEEP_DAYS
 
         if db_paths:
-            self.db_paths = [Path(p) for p in db_paths]
+            self.db_paths = [Path(p).resolve() for p in db_paths]
         else:
             env_grid_db = (os.getenv("DB_PATH") or os.getenv("BLUEPRINT_DB_PATH") or "").strip()
             env_nodes_db = (os.getenv("NODES_DB_PATH") or "").strip()
-
             raw_candidates: List[Path] = []
             if env_nodes_db:
                 raw_candidates.append(
@@ -142,14 +147,12 @@ class BackupManager:
                 raw_candidates.append(
                     Path(env_grid_db) if os.path.isabs(env_grid_db) else self.source_dir / env_grid_db
                 )
-
             raw_candidates.extend([
                 self.source_dir / "phuket_grid.db",
                 self.source_dir / "nodes.db",
                 self.source_dir / "blueprint.db",
                 self.source_dir / "youtube_analytics.db",
             ])
-
             for f in sorted(self.source_dir.glob("*.db")):
                 raw_candidates.append(f)
 
@@ -161,13 +164,11 @@ class BackupManager:
                 if key not in seen_keys:
                     seen_keys.add(key)
                     unique_dbs.append(resolved)
-
             self.db_paths = unique_dbs
 
     def _latest_db_backup(self, db_path: Path) -> Optional[Path]:
         stem = db_path.stem
         ext = db_path.suffix or ".db"
-        # รองรับทั้งรูปแบบ {stem}_{stamp}{ext} และ {name}.*.bak
         matches = list(self.db_backup_dir.glob(f"{stem}_*{ext}")) + list(
             self.db_backup_dir.glob(f"{db_path.name}.*.bak")
         )
@@ -188,11 +189,9 @@ class BackupManager:
         """กู้คืนฐานข้อมูลจากไฟล์สำรองล่าสุด หากไฟล์หลักหายหรือขนาด 0 byte"""
         if db_path.exists() and db_path.stat().st_size > 0:
             return False
-
         latest = self._latest_db_backup(db_path)
         if not latest:
             return False
-
         db_path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(latest, db_path)
         print(f"DB Restore OK: {db_path} <- {latest.name}")
@@ -247,10 +246,8 @@ def run_backup(include_db: bool = True) -> str:
                     z.write(full, rel)
 
         print(f"Backup OK: {zip_path}")
-
         db_files = backup_sqlite_dbs() if include_db else []
         removed_count = _prune_old_files(DEST, KEEP_DAYS)
-
         _notify_hub(
             "ONLINE",
             f"Backup OK: {os.path.basename(zip_path)}, dbs={len(db_files)}, pruned={removed_count}",
