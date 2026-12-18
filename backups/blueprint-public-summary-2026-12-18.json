@@ -1,0 +1,14 @@
+{
+  "document_type": "public_blueprint_summary",
+  "system": "ARRAN MASTER BLUEPRINT",
+  "source_exported_at": "2026-12-18T13:40:24.782196Z",
+  "summary": {
+    "pillars": 6,
+    "subsystems": 16,
+    "active_subsystems": 16,
+    "tasks": 0,
+    "done_tasks": 0
+  },
+  "is_full_backup": false,
+  "description": "Public summary only. Does not contain logs, node details, credentials, tasks, owner metadata or data needed for database restoration."
+}
