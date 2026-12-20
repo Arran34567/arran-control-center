@@ -1608,7 +1608,10 @@ def api_commands_status():
 
 
 @app.route("/api/commands", methods=["POST"])
+@limiter.limit("30 per minute")
 def api_commands():
+    if API_KEY and not verify_api_key():
+        return jsonify({"ok": False, "error": "UNAUTHORIZED"}), 401
     if not dispatcher:
         return jsonify({"ok": False, "error": "DISPATCHER_UNAVAILABLE"}), 503
     body = request.get_json(silent=True) or {}
