@@ -510,7 +510,7 @@ def _fetch_youtube_stats():
 
 HOME_SCRIPT = """<script>
 (function () {
-  const DEFAULT_STORE_NAME = "fileSearchStores/arranknowledgestore-9hdaqxdhpdtn";
+  const DEFAULT_STORE_NAME = "fileSearchStores/arranknowledgestore-66ey6szcoz1z";
   const PHUKET_DEFAULT_NOTES = {
     "phuket-h1": "Guests: 4 · Power: 98% · Temp: 27°C · Villa Prime",
     "phuket-h2": "Guests: 2 · Power: 100% · Temp: 26°C · Kata Cliff",
