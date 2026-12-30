@@ -1,3 +1,2 @@
-web: gunicorn server:app --workers 2 --threads 4 --timeout 90 --graceful-timeout 30
-
+web: gunicorn server:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 90 --graceful-timeout 30
 
