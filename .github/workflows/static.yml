@@ -29,14 +29,15 @@ jobs:
       - name: Prepare public website
         run: |
           mkdir -p _site
-          cp index.html _site/index.html
-
+          if [ -f index.html ]; then
+            cp -f index.html _site/index.html
+          fi
           if [ -d static ]; then
             cp -R static _site/static
           fi
 
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
@@ -51,4 +52,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
